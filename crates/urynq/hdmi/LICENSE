@@ -22,7 +22,7 @@ NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-pynq/hdmi_functions.c is PYNQ's pynq/lib/_pynq/_xhdmi/hdmi_functions.c, unchanged:
+pynq/hdmi_functions.c is pynq/lib/_pynq/_xhdmi/hdmi_functions.c of PYNQ 4.1.0 (commit d2b03f2), unchanged:
 
 Copyright (c) 2018, Xilinx, Inc.
 SPDX-License-Identifier: BSD-3-Clause (the text is in the LICENSE file at the root of this repository)

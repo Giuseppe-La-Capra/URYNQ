@@ -1,8 +1,0 @@
-.build
-.ccache
-rootfs.img
-build
-output
-ccache
-edf-cache
-prebuilt/*
