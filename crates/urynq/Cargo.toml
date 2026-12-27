@@ -1,0 +1,15 @@
+[package]
+name = "urynq"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+description = "Runtime overlays for AMD/Xilinx adaptive SoCs, in Rust"
+license = "BSD-3-Clause"
+repository = "https://github.com/Giuseppe-La-Capra/URYNQ"
+
+[dependencies]
+libc = "0.2"
+roxmltree = "0.20"
+
+[dev-dependencies]
+serde_json = "1"

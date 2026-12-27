@@ -70,3 +70,6 @@ user.props
 .venv/
 *.egg-info/
 .coverage
+# Rust build directory
+######################
+target/

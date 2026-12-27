@@ -1,0 +1,3 @@
+# Static binaries that run on any 64-bit ARM board, without installing a cross compiler.
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
