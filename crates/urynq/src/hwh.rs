@@ -44,6 +44,8 @@ pub struct Design {
     processor: Option<usize>,
     /// The ports of the block design itself.
     pub external_ports: Vec<Port>,
+    /// Interrupt pins at the edge of a partial region, and the pins inside that they lead to.
+    pin_renames: BTreeMap<String, String>,
 }
 
 /// An instance of an IP in a [`Design`].
@@ -311,7 +313,58 @@ impl Design {
             }
             offset += raw.len() as u32;
         }
-        Ok(walker.found)
+        let mut found = walker.found;
+        // As PYNQ's `_update_pr_intr_pins`.
+        for (edge, inside) in &self.pin_renames {
+            if let Some(line) = found.pins.remove(edge) {
+                found.pins.insert(inside.clone(), line);
+            }
+        }
+        Ok(found)
+    }
+
+    /// This design with `partial`, a design for the partial region `region`, in that region: PYNQ's
+    /// `update_partial_region`. The modules of the partial design get paths under `region`, and what
+    /// was in the region before is gone.
+    pub fn with_partial(&self, region: &str, partial: &Design) -> Result<Design> {
+        let region = region.trim_matches('/');
+        let inside = |path: &str| path.strip_prefix(region).is_some_and(|rest| rest.starts_with('/'));
+        if !self.modules.iter().any(|m| m.path == region || inside(&m.path)) {
+            return Err(Error::NotFound { kind: "partial region", name: region.to_owned() });
+        }
+        let mut modules: Vec<Module> = self.modules.iter().filter(|m| !inside(&m.path)).cloned().collect();
+        let prefix = |path: &str| format!("{region}/{path}");
+        for m in modules.iter_mut() {
+            if m.path == region {
+                // Its address ranges belong to what is loaded into it.
+                m.segments.clear();
+            }
+        }
+        for m in &partial.modules {
+            let mut m = m.clone();
+            m.path = prefix(&m.path);
+            for c in m.ports.iter_mut().flat_map(|p| p.connections.iter_mut()) {
+                c.module = c.module.as_deref().map(prefix);
+            }
+            modules.push(m);
+        }
+        let mut pin_renames = self.pin_renames.clone();
+        pin_renames.retain(|edge, _| !edge.starts_with(&format!("{region}/")));
+        for port in &partial.external_ports {
+            let edge = prefix(&port.name);
+            let candidates = port
+                .connections
+                .iter()
+                .filter_map(|c| Some(format!("{}/{}", prefix(c.module.as_ref()?), c.port)));
+            let deepest =
+                candidates.chain([edge.clone()]).max_by_key(|p| p.matches('/').count()).unwrap_or_default();
+            if deepest != edge {
+                pin_renames.insert(edge, deepest);
+            }
+        }
+        let by_path = modules.iter().enumerate().map(|(i, m)| (m.path.clone(), i)).collect();
+        let processor = self.processor().and_then(|ps| modules.iter().position(|m| m.path == ps.path));
+        Ok(Design { modules, by_path, processor, pin_renames, ..self.clone() })
     }
 
     /// The interfaces on the other side of the bus that `interface` of `module` is connected to.
@@ -675,8 +728,13 @@ impl FromStr for Design {
             modules.push(module);
         }
 
-        if let Some(ps) = processor {
-            for range in child(nodes[ps], "MEMORYMAP").iter().flat_map(|m| children(*m, "MEMRANGE")) {
+        // A partial design has no processor; its address ranges are then anywhere in the file.
+        let ranges: Vec<Node> = match processor {
+            Some(ps) => child(nodes[ps], "MEMORYMAP").iter().flat_map(|m| children(*m, "MEMRANGE")).collect(),
+            None => root.descendants().filter(|n| n.has_tag_name("MEMRANGE")).collect(),
+        };
+        {
+            for range in ranges {
                 // Ranges can lead out of the design, for example to a partial region.
                 let Some(&target) = by_instance.get(attr(range, "INSTANCE")?) else { continue };
                 modules[target].segments.extend(read_segments(range, nodes[target])?);
@@ -701,6 +759,7 @@ impl FromStr for Design {
             by_path,
             processor,
             external_ports,
+            pin_renames: BTreeMap::new(),
         })
     }
 }

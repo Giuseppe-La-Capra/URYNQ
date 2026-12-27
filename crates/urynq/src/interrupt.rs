@@ -41,7 +41,17 @@ const MER: usize = 0x1C;
 #[derive(Default)]
 pub(crate) struct Shared {
     lines: OnceLock<Interrupts>,
-    trees: Mutex<Trees>,
+    /// Shared with the overlays made by partial reconfiguration, which use the same processor lines.
+    trees: Arc<Mutex<Trees>>,
+}
+
+impl Shared {
+    /// The state for an overlay whose partial region `region` has a new design.
+    pub(crate) fn for_partial(&self, region: &str) -> Self {
+        let inside = format!("{region}/");
+        lock(&self.trees).controllers.retain(|path, _| !path.starts_with(&inside));
+        Self { lines: OnceLock::new(), trees: self.trees.clone() }
+    }
 }
 
 impl std::fmt::Debug for Shared {

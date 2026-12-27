@@ -83,6 +83,35 @@ pub(crate) fn download(system: &System, files: Files) -> Result<Design> {
     Ok(design)
 }
 
+/// Loads a partial bitstream as PYNQ's `DefaultHierarchy.download`, and returns the name of the device
+/// tree overlay it inserted, if any, with its design.
+pub(crate) fn download_partial(
+    system: &System,
+    files: Files,
+    previous_dtbo: Option<&str>,
+    dtbo: Option<(&Path, &[u8])>,
+) -> Result<(Option<String>, Design)> {
+    let Files { name, bitstream, design, .. } = files;
+    if let Some(previous) = previous_dtbo {
+        system.remove_dir(&format!("{DEVICE_TREES}/{previous}"))?;
+    }
+    let firmware = format!("{name}.bin");
+    system.write(&format!("lib/firmware/{firmware}"), bitstream.to_firmware())?;
+    system.write(&format!("{FPGA_MANAGER}/flags"), "1")?;
+    system.write(&format!("{FPGA_MANAGER}/firmware"), &firmware)?;
+    let inserted = match dtbo {
+        Some((path, data)) => {
+            // PYNQ names a device tree overlay after its file.
+            let stem = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+            let stem = stem.split('.').next().unwrap_or_default().to_owned();
+            insert_device_tree(system, &stem, data)?;
+            Some(stem)
+        }
+        None => None,
+    };
+    Ok((inserted, design))
+}
+
 /// The address of the control registers, if `module` is a shutdown manager.
 fn shutdown_manager(module: &Module) -> Option<u64> {
     if !SHUTDOWN_MANAGERS.iter().any(|pattern| module.vlnv.matches(pattern)) {
@@ -255,6 +284,53 @@ pub(crate) mod tests {
         download(&system, files("second", None)).unwrap();
         assert_eq!(register(0xA000_1000).read(), 1);
     }
+
+    #[test]
+    fn partial_download() {
+        let system = simulated("partial");
+        let mut files = files("part", None);
+        files.design = PARTIAL.parse().unwrap();
+        let (dtbo, partial) =
+            download_partial(&system, files, None, Some((Path::new("part.dtbo"), b"pr"))).unwrap();
+        assert_eq!(dtbo.as_deref(), Some("part"));
+        assert_eq!(system.read("sys/class/fpga_manager/fpga0/flags").unwrap(), b"1");
+        assert_eq!(system.read("sys/class/fpga_manager/fpga0/firmware").unwrap(), b"part.bin");
+        assert!(system.path(&format!("{DEVICE_TREES}/part/dtbo")).exists());
+
+        // The full design has a region `rf`; its new IP gets paths under it.
+        let merged = design().with_partial("rf", &partial).unwrap();
+        let fir = merged.module("rf/fir").unwrap();
+        assert_eq!(fir.segments[0].base, 0xA001_0000);
+        assert!(merged.module("rf/gen").is_err());
+        assert!(merged.module("clocks").is_ok());
+
+        download_partial(&system, files_partial(), Some("part"), None).unwrap();
+        assert!(!system.path(&format!("{DEVICE_TREES}/part")).exists());
+    }
+
+    fn files_partial() -> Files {
+        let mut files = files("part", None);
+        files.design = PARTIAL.parse().unwrap();
+        files
+    }
+
+    /// A partial design, as Vivado writes it for a reconfigurable module: no processor.
+    const PARTIAL: &str = r#"<?xml version="1.0"?>
+<EDKSYSTEM>
+  <SYSTEMINFO NAME="part" DEVICE="xczu49dr"/>
+  <EXTERNALPORTS><PORT NAME="irq" DIR="O" SIGNAME="fir_irq">
+    <CONNECTIONS><CONNECTION INSTANCE="fir" PORT="irq"/></CONNECTIONS>
+  </PORT></EXTERNALPORTS>
+  <MODULES>
+    <MODULE FULLNAME="/fir" INSTANCE="fir" VLNV="example.org:user:fir:1.0">
+      <BUSINTERFACES><BUSINTERFACE NAME="s_axi" TYPE="SLAVE" VLNV="xilinx.com:interface:aximm:1.0"/></BUSINTERFACES>
+    </MODULE>
+  </MODULES>
+  <MEMORYMAP>
+    <MEMRANGE INSTANCE="fir" MEMTYPE="REGISTER" BASEVALUE="0xA0010000" HIGHVALUE="0xA001FFFF"
+              MASTERBUSINTERFACE="S_AXI" SLAVEBUSINTERFACE="s_axi"/>
+  </MEMORYMAP>
+</EDKSYSTEM>"#;
 
     #[test]
     fn a_rejected_device_tree_is_removed() {

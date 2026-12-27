@@ -80,14 +80,17 @@ pub struct Overlay(Arc<Shared>);
 struct Shared {
     design: Design,
     simulated: bool,
-    state: Mutex<State>,
+    /// Shared with the overlays made from this one by partial reconfiguration.
+    state: Arc<Mutex<State>>,
     interrupts: interrupt::Shared,
 }
 
 #[derive(Debug, Default)]
 struct State {
     /// Indices of the modules that have an [`Ip`].
-    in_use: HashSet<usize>,
+    in_use: HashSet<String>,
+    /// The device tree overlay loaded into each partial region.
+    regions: HashMap<String, Option<String>>,
     /// Address ranges that have been mapped, by base and size.
     windows: HashMap<(u64, u64), Mmio>,
 }
@@ -118,6 +121,49 @@ impl Overlay {
         Ok(Self::new(load::download(&System::real(), files)?, false))
     }
 
+    /// Loads a partial bitstream into the partial region `region`, as PYNQ's `pr_download`, and returns
+    /// an overlay that knows the new design of the region.
+    ///
+    /// The handoff file must be next to `bit` under the same name. If `dtbo` is given, it replaces the
+    /// device tree overlay of the previous design of the region. Drivers keep working through either
+    /// overlay; only the returned one has the IP of the new region.
+    ///
+    /// # Safety
+    ///
+    /// As for [`Overlay::load`]: the handoff file must describe the partial bitstream, which must be
+    /// made for this region of the loaded design, and nothing may use the IP of the region meanwhile.
+    pub unsafe fn pr_download(
+        &self,
+        region: &str,
+        bit: impl AsRef<Path>,
+        dtbo: Option<&Path>,
+    ) -> Result<Self> {
+        let region = region.trim_matches('/').to_owned();
+        let files = load::Files::read(bit.as_ref())?;
+        let dtbo = dtbo
+            .map(|path| {
+                std::fs::read(path)
+                    .map(|data| (path, data))
+                    .map_err(|source| Error::File { path: path.to_owned(), source })
+            })
+            .transpose()?;
+        let previous = self.0.state().regions.get(&region).cloned().flatten();
+        let name = load::download_partial(
+            &System::real(),
+            files,
+            previous.as_deref(),
+            dtbo.as_ref().map(|(p, d)| (*p, d.as_slice())),
+        )?;
+        let design = self.design().with_partial(&region, &name.1)?;
+        self.0.state().regions.insert(region.clone(), name.0);
+        Ok(Self(Arc::new(Shared {
+            design,
+            simulated: self.0.simulated,
+            state: self.0.state.clone(),
+            interrupts: self.0.interrupts.for_partial(&region),
+        })))
+    }
+
     /// Uses the design that is already loaded, described by a handoff file.
     ///
     /// # Safety
@@ -139,7 +185,7 @@ impl Overlay {
     }
 
     fn new(design: Design, simulated: bool) -> Self {
-        Self(Arc::new(Shared { design, simulated, state: Mutex::default(), interrupts: Default::default() }))
+        Self(Arc::new(Shared { design, simulated, state: Arc::default(), interrupts: Default::default() }))
     }
 
     /// The description of the design.
@@ -211,7 +257,7 @@ impl Overlay {
     }
 
     fn take(&self, index: usize) -> Result<Ip> {
-        if !self.0.state().in_use.insert(index) {
+        if !self.0.state().in_use.insert(self.design().modules()[index].path.clone()) {
             return Err(Error::InUse(self.design().modules()[index].path.clone()));
         }
         Ok(Ip { overlay: self.clone(), index })
@@ -296,7 +342,8 @@ impl Overlay {
 
 impl Drop for Ip {
     fn drop(&mut self) {
-        self.overlay.0.state().in_use.remove(&self.index);
+        let path = &self.overlay.design().modules()[self.index].path;
+        self.overlay.0.state().in_use.remove(path);
     }
 }
 
