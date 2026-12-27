@@ -1,0 +1,21 @@
+[package]
+name = "urynq-app"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# This project stands on its own, even inside the URYNQ repository.
+[workspace]
+
+[dependencies]
+# Pin a revision once things work, so that changes to URYNQ do not surprise you:
+# urynq = { git = "https://github.com/Giuseppe-La-Capra/URYNQ", rev = "6659013" }
+# Add `features = ["rfdc"]` for the RF data converters, `["hdmi"]` for HDMI 2.0; both need clang.
+urynq = { git = "https://github.com/Giuseppe-La-Capra/URYNQ", branch = "master" }
+# Shows URYNQ's warnings, as PYNQ prints them. Set RUST_LOG=debug for more.
+env_logger = { version = "0.11", default-features = false }
+log = "0.4"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

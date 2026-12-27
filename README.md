@@ -12,6 +12,8 @@ board, for work where the time spent in Python between two hardware operations m
   to build.
 - [`crates/urynq/MIGRATING.md`](crates/urynq/MIGRATING.md): PYNQ's API next to URYNQ's.
 - `cargo doc --open` in `crates/urynq`: the API documentation.
+- [`templates/urynq-app`](templates/urynq-app): a project template for a program that uses URYNQ;
+  `templates/new-project.sh my-system` makes a copy.
 
 The Python package below is kept as the reference for the port. Its documentation follows.
 

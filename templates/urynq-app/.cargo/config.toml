@@ -1,0 +1,17 @@
+# Builds for the board without a cross compiler: Rust's own linker makes static binaries that run on
+# any board image.
+#
+#   cargo board      Zynq UltraScale+ and RFSoC (64-bit ARM)
+#   cargo board32    Zynq-7000 (32-bit ARM)
+#
+# Once: rustup target add aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf
+
+[alias]
+board = "build --release --target aarch64-unknown-linux-musl"
+board32 = "build --release --target armv7-unknown-linux-musleabihf"
+
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.armv7-unknown-linux-musleabihf]
+linker = "rust-lld"
