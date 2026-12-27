@@ -9,4 +9,5 @@ pub mod debugbridge;
 pub mod iic;
 pub mod microblaze;
 pub mod pmod;
+pub mod video;
 pub mod wifi;

@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<EDKSYSTEM>
+  <SYSTEMINFO NAME="demo" DEVICE="xc7z020" BOARD="none"/>
+  <MODULES>
+    <MODULE FULLNAME="/ps" INSTANCE="ps" MODTYPE="processing_system7" VLNV="xilinx.com:ip:processing_system7:5.5">
+      <MEMORYMAP>
+        <MEMRANGE INSTANCE="video_axi_vdma" MEMTYPE="REGISTER" BASEVALUE="0x43000000" HIGHVALUE="0x4300FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="video_hdmi_in_color_convert" MEMTYPE="REGISTER" BASEVALUE="0x43010000" HIGHVALUE="0x4301FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="video_hdmi_in_pixel_pack" MEMTYPE="REGISTER" BASEVALUE="0x43020000" HIGHVALUE="0x4302FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="video_hdmi_in_frontend_vtc_in" MEMTYPE="REGISTER" BASEVALUE="0x43030000" HIGHVALUE="0x4303FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="video_hdmi_in_frontend_axi_gpio_hdmiin" MEMTYPE="REGISTER" BASEVALUE="0x43040000" HIGHVALUE="0x4304FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="video_hdmi_out_color_convert" MEMTYPE="REGISTER" BASEVALUE="0x43050000" HIGHVALUE="0x4305FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="video_hdmi_out_pixel_unpack" MEMTYPE="REGISTER" BASEVALUE="0x43060000" HIGHVALUE="0x4306FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="video_hdmi_out_frontend_vtc_out" MEMTYPE="REGISTER" BASEVALUE="0x43070000" HIGHVALUE="0x4307FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="video_hdmi_out_frontend_axi_dynclk" MEMTYPE="REGISTER" BASEVALUE="0x43080000" HIGHVALUE="0x4308FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="vdma" MEMTYPE="REGISTER" BASEVALUE="0x43090000" HIGHVALUE="0x4309FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+      </MEMORYMAP>
+    </MODULE>
+    <MODULE FULLNAME="/video/axi_vdma" INSTANCE="video_axi_vdma" VLNV="xilinx.com:ip:axi_vdma:6.3">
+      <PARAMETERS>
+        <PARAMETER NAME="C_INCLUDE_S2MM" VALUE="1"/>
+        <PARAMETER NAME="C_INCLUDE_MM2S" VALUE="1"/>
+        <PARAMETER NAME="C_NUM_FSTORES" VALUE="4"/>
+        <PARAMETER NAME="C_M_AXI_S2MM_ADDR_WIDTH" VALUE="32"/>
+        <PARAMETER NAME="C_M_AXI_MM2S_ADDR_WIDTH" VALUE="32"/>
+      </PARAMETERS>
+    </MODULE>
+    <MODULE FULLNAME="/video/hdmi_in/color_convert" INSTANCE="video_hdmi_in_color_convert" VLNV="xilinx.com:hls:color_convert:1.0"/>
+    <MODULE FULLNAME="/video/hdmi_in/pixel_pack" INSTANCE="video_hdmi_in_pixel_pack" VLNV="xilinx.com:hls:pixel_pack:1.0"/>
+    <MODULE FULLNAME="/video/hdmi_in/frontend/vtc_in" INSTANCE="video_hdmi_in_frontend_vtc_in" VLNV="xilinx.com:ip:v_tc:6.2"/>
+    <MODULE FULLNAME="/video/hdmi_in/frontend/axi_gpio_hdmiin" INSTANCE="video_hdmi_in_frontend_axi_gpio_hdmiin" VLNV="xilinx.com:ip:axi_gpio:2.0"/>
+    <MODULE FULLNAME="/video/hdmi_out/color_convert" INSTANCE="video_hdmi_out_color_convert" VLNV="xilinx.com:hls:color_convert:1.0"/>
+    <MODULE FULLNAME="/video/hdmi_out/pixel_unpack" INSTANCE="video_hdmi_out_pixel_unpack" VLNV="xilinx.com:hls:pixel_unpack:1.0"/>
+    <MODULE FULLNAME="/video/hdmi_out/frontend/vtc_out" INSTANCE="video_hdmi_out_frontend_vtc_out" VLNV="xilinx.com:ip:v_tc:6.2"/>
+    <MODULE FULLNAME="/video/hdmi_out/frontend/axi_dynclk" INSTANCE="video_hdmi_out_frontend_axi_dynclk" VLNV="digilentinc.com:ip:axi_dynclk:1.1"/>
+    <MODULE FULLNAME="/vdma" INSTANCE="vdma" VLNV="xilinx.com:ip:axi_vdma:6.3">
+      <PARAMETERS>
+        <PARAMETER NAME="C_INCLUDE_S2MM" VALUE="1"/>
+        <PARAMETER NAME="C_INCLUDE_MM2S" VALUE="1"/>
+        <PARAMETER NAME="C_NUM_FSTORES" VALUE="4"/>
+        <PARAMETER NAME="C_M_AXI_S2MM_ADDR_WIDTH" VALUE="32"/>
+        <PARAMETER NAME="C_M_AXI_MM2S_ADDR_WIDTH" VALUE="32"/>
+      </PARAMETERS>
+    </MODULE>
+  </MODULES>
+</EDKSYSTEM>
