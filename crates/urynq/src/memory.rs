@@ -7,18 +7,14 @@
 //! A [`Buffer`] is used like a slice. Drivers take ownership of it while the hardware uses it, so a
 //! program cannot touch the data at the wrong moment.
 //!
-//! # Caching
-//!
-//! [`Memory::alloc`] gives cached memory: fast for the CPU, but the caches must be synchronised around
-//! each transfer. Drivers in this crate do that, for just the part that is transferred. It costs a
-//! system call. [`Memory::alloc_uncached`] needs no synchronisation, but the CPU reads it slowly. It
-//! suits small buffers that are mostly written.
+//! Buffers are not cached, like those of PYNQ's `allocate`, so hardware and program always see the same
+//! data.
 
 use std::{
     fmt,
     fs::{File, OpenOptions},
     io, mem,
-    ops::{Deref, DerefMut, Range},
+    ops::{Deref, DerefMut},
     os::fd::AsRawFd,
     ptr::NonNull,
     slice,
@@ -90,17 +86,8 @@ impl Memory {
         Self(Arc::new(Source::Simulated(AtomicU64::new(0x1000_0000))))
     }
 
-    /// Allocates a zeroed, cached buffer of `len` elements. See the [module documentation](self).
+    /// Allocates a zeroed buffer of `len` elements.
     pub fn alloc<T: Element>(&self, len: usize) -> Result<Buffer<T>> {
-        self.allocate(len, true)
-    }
-
-    /// Allocates a zeroed, uncached buffer of `len` elements. See the [module documentation](self).
-    pub fn alloc_uncached<T: Element>(&self, len: usize) -> Result<Buffer<T>> {
-        self.allocate(len, false)
-    }
-
-    fn allocate<T: Element>(&self, len: usize, cached: bool) -> Result<Buffer<T>> {
         let bytes = len.saturating_mul(size_of::<T>());
         let fail = |source| Error::Allocate { bytes, source };
         let size = bytes
@@ -109,9 +96,9 @@ impl Memory {
             .filter(|&size| size <= isize::MAX as usize)
             .ok_or_else(|| fail(io::ErrorKind::OutOfMemory.into()))?;
 
-        let (mapping, phys, handle) = match &*self.0 {
+        let (mapping, phys, object) = match &*self.0 {
             Source::Zocl(file) => {
-                let object = zocl::Object::new(self, size, cached).map_err(fail)?;
+                let object = zocl::Object::new(self, size).map_err(fail)?;
                 let phys = object.phys(file).map_err(fail)?;
                 (object.map(file, size).map_err(fail)?, phys, Some(object))
             }
@@ -122,7 +109,7 @@ impl Memory {
         };
         // SAFETY: a successful mapping is not null.
         let ptr = unsafe { NonNull::new_unchecked(mapping.base()) }.cast();
-        Ok(Buffer { ptr, len, phys, cached, _mapping: mapping, object: handle })
+        Ok(Buffer { ptr, len, phys, _mapping: mapping, _object: object })
     }
 }
 
@@ -132,10 +119,9 @@ pub struct Buffer<T> {
     ptr: NonNull<T>,
     len: usize,
     phys: u64,
-    cached: bool,
     // Dropped in this order: unmapped first, then released.
     _mapping: Mapping,
-    object: Option<zocl::Object>,
+    _object: Option<zocl::Object>,
 }
 
 // SAFETY: a buffer owns its memory, like a `Vec`.
@@ -146,44 +132,6 @@ impl<T: Element> Buffer<T> {
     /// Physical address of the first element.
     pub fn phys_addr(&self) -> u64 {
         self.phys
-    }
-
-    /// Whether the CPU accesses this buffer through its caches.
-    pub fn is_cached(&self) -> bool {
-        self.cached
-    }
-
-    /// Makes what the CPU wrote to these elements visible to hardware.
-    ///
-    /// Also call this before hardware *writes* to the buffer: otherwise older data that is still in the
-    /// caches can overwrite the result. This is only needed when writing a driver.
-    pub fn sync_to_device(&self, elements: Range<usize>) -> Result<()> {
-        self.sync(elements, zocl::TO_DEVICE)?;
-        barrier();
-        Ok(())
-    }
-
-    /// Makes what hardware wrote to these elements visible to the CPU.
-    ///
-    /// This is only needed when writing a driver.
-    pub fn sync_from_device(&mut self, elements: Range<usize>) -> Result<()> {
-        barrier();
-        self.sync(elements, zocl::FROM_DEVICE)
-    }
-
-    fn sync(&self, elements: Range<usize>, direction: u32) -> Result<()> {
-        let part = self.get(elements.clone()).ok_or(Error::OutOfBounds {
-            offset: elements.start.saturating_mul(size_of::<T>()),
-            len: elements.len().saturating_mul(size_of::<T>()),
-            window: mem::size_of_val::<[T]>(self),
-        })?;
-        let bytes = mem::size_of_val(part);
-        match &self.object {
-            Some(object) if self.cached && bytes > 0 => {
-                object.sync(elements.start * size_of::<T>(), bytes, direction).map_err(Error::Sync)
-            }
-            _ => Ok(()),
-        }
     }
 }
 
@@ -231,10 +179,6 @@ pub fn barrier() {
 mod zocl {
     use super::*;
 
-    pub const TO_DEVICE: u32 = 0;
-    pub const FROM_DEVICE: u32 = 1;
-
-    const CACHEABLE: u32 = 1 << 24;
     /// Not a memory bank. The driver then uses the contiguous memory that Linux set aside, whichever
     /// banks the loaded design declares.
     const NO_BANK: u32 = 0xFFFF;
@@ -262,14 +206,6 @@ mod zocl {
         handle: u32,
         pad: u32,
         offset: u64,
-    }
-
-    #[repr(C)]
-    struct Sync {
-        handle: u32,
-        direction: u32,
-        offset: u64,
-        size: u64,
     }
 
     #[repr(C)]
@@ -315,7 +251,6 @@ mod zocl {
     const GEM_CLOSE: u8 = 0x09;
     const CREATE_BO: u8 = 0x40;
     const MAP_BO: u8 = 0x43;
-    const SYNC_BO: u8 = 0x44;
     const INFO_BO: u8 = 0x45;
 
     pub fn is_zocl(file: &File) -> bool {
@@ -336,9 +271,8 @@ mod zocl {
     }
 
     impl Object {
-        pub fn new(memory: &Memory, size: usize, cached: bool) -> io::Result<Self> {
-            let flags = NO_BANK | if cached { CACHEABLE } else { 0 };
-            let mut arg = Create { size: size as u64, handle: 0, flags };
+        pub fn new(memory: &Memory, size: usize) -> io::Result<Self> {
+            let mut arg = Create { size: size as u64, handle: 0, flags: NO_BANK };
             // SAFETY: the argument type matches.
             unsafe { request(file(memory), true, CREATE_BO, &mut arg)? };
             Ok(Self { memory: memory.clone(), handle: arg.handle })
@@ -356,12 +290,6 @@ mod zocl {
             // SAFETY: the argument type matches.
             unsafe { request(file, true, MAP_BO, &mut arg)? };
             Mapping::new(size, libc::MAP_SHARED, file.as_raw_fd(), arg.offset)
-        }
-
-        pub fn sync(&self, offset: usize, size: usize, direction: u32) -> io::Result<()> {
-            let mut arg = Sync { handle: self.handle, direction, offset: offset as u64, size: size as u64 };
-            // SAFETY: the argument type matches.
-            unsafe { request(file(&self.memory), true, SYNC_BO, &mut arg) }
         }
     }
 
@@ -389,11 +317,9 @@ mod zocl {
         assert_eq!(code::<Close>(false, GEM_CLOSE), 0x4008_6409);
         assert_eq!(code::<Create>(true, CREATE_BO), 0xC010_6440);
         assert_eq!(code::<Map>(true, MAP_BO), 0xC010_6443);
-        assert_eq!(code::<Sync>(true, SYNC_BO), 0xC018_6444);
         assert_eq!(code::<Info>(true, INFO_BO), 0xC018_6445);
         assert_eq!(mem::offset_of!(Create, flags), 12);
         assert_eq!(mem::offset_of!(Map, offset), 8);
-        assert_eq!(mem::offset_of!(Sync, offset), 8);
         assert_eq!(mem::offset_of!(Info, phys), 16);
     }
 }
@@ -406,13 +332,12 @@ mod tests {
     fn buffers_are_slices_with_distinct_addresses() {
         let memory = Memory::simulated();
         let mut a = memory.alloc::<u16>(5000).unwrap();
-        let b = memory.alloc_uncached::<[i16; 2]>(3).unwrap();
+        let b = memory.alloc::<[i16; 2]>(3).unwrap();
         assert_eq!((a.len(), b.len()), (5000, 3));
         assert!(a.iter().all(|&x| x == 0));
         a[4999] = 7;
         assert_eq!(a[4999], 7);
         assert!(b.phys_addr() >= a.phys_addr() + 10_000);
-        assert!(a.is_cached() && !b.is_cached());
     }
 
     #[test]
@@ -421,11 +346,5 @@ mod tests {
         assert!(memory.alloc::<u64>(usize::MAX).is_err());
         assert!(memory.alloc::<u8>(usize::MAX).is_err());
         assert_eq!(memory.alloc::<u8>(0).unwrap().len(), 0);
-        let buffer = memory.alloc::<u32>(4).unwrap();
-        buffer.sync_to_device(0..4).unwrap();
-        assert!(matches!(
-            buffer.sync_to_device(2..5),
-            Err(Error::OutOfBounds { offset: 8, len: 12, window: 16 })
-        ));
     }
 }

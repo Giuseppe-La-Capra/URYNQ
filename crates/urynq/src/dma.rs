@@ -163,8 +163,13 @@ impl Channel {
         buffer: Buffer<T>,
         elements: Range<usize>,
     ) -> Result<Transfer<'_, T>> {
-        // This also checks that the range is inside the buffer. It is needed in both directions.
-        buffer.sync_to_device(elements.clone())?;
+        if buffer.get(elements.clone()).is_none() {
+            return Err(Error::OutOfBounds {
+                offset: elements.start.saturating_mul(size_of::<T>()),
+                len: elements.len().saturating_mul(size_of::<T>()),
+                window: size_of_val::<[T]>(&buffer),
+            });
+        }
         let bytes = elements.len() * size_of::<T>();
         let address = buffer.phys_addr() + (elements.start * size_of::<T>()) as u64;
         if bytes == 0 || bytes > self.max_len {
@@ -180,11 +185,12 @@ impl Channel {
         }
         self.make_ready()?;
 
+        barrier();
         self.address_low.write(address as u32);
         self.address_high.write((address >> 32) as u32);
         // Writing the length starts the transfer.
         self.length.write(bytes as u32);
-        Ok(Transfer { channel: self, buffer: ManuallyDrop::new(buffer), start: elements.start, bytes })
+        Ok(Transfer { channel: self, buffer: ManuallyDrop::new(buffer), bytes })
     }
 
     /// Makes sure that the channel is running and has nothing to do.
@@ -221,8 +227,6 @@ pub struct Transfer<'a, T: Element> {
     channel: &'a mut Channel,
     /// Taken by `wait` and `drop`, one of which runs exactly once.
     buffer: ManuallyDrop<Buffer<T>>,
-    /// First element of the transfer.
-    start: usize,
     /// Requested length.
     bytes: usize,
 }
@@ -272,11 +276,8 @@ impl<T: Element> Transfer<'_, T> {
         };
         let this = ManuallyDrop::new(self);
         // SAFETY: `this` is never dropped, so the buffer is taken only once.
-        let mut buffer = ManuallyDrop::into_inner(unsafe { ptr::read(&this.buffer) });
-        if this.channel.receives {
-            let elements = bytes.div_ceil(size_of::<T>().max(1));
-            buffer.sync_from_device(this.start..this.start + elements)?;
-        }
+        let buffer = ManuallyDrop::into_inner(unsafe { ptr::read(&this.buffer) });
+        barrier();
         Ok((buffer, bytes))
     }
 }

@@ -74,8 +74,6 @@ pub enum Error {
         /// Why it failed.
         source: io::Error,
     },
-    /// The caches could not be synchronised with memory.
-    Sync(io::Error),
     /// A DMA engine reported an error, or cannot do what was asked.
     Dma {
         /// Path of the engine.
@@ -116,7 +114,6 @@ impl fmt::Display for Error {
                 write!(f, "{path} is {vlnv}, but the driver is for {}", binds.join(", "))
             }
             Error::Allocate { bytes, source } => write!(f, "cannot allocate {bytes} bytes: {source}"),
-            Error::Sync(source) => write!(f, "cannot synchronise the caches: {source}"),
             Error::Dma { path, reason } => write!(f, "{path}: {reason}"),
         }
     }
@@ -125,10 +122,9 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::File { source, .. }
-            | Error::Map { source, .. }
-            | Error::Allocate { source, .. }
-            | Error::Sync(source) => Some(source),
+            Error::File { source, .. } | Error::Map { source, .. } | Error::Allocate { source, .. } => {
+                Some(source)
+            }
             Error::Xml(e) => Some(e),
             _ => None,
         }

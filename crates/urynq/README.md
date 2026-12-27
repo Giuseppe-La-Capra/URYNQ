@@ -26,27 +26,14 @@ time spent in Python between two hardware operations matters.
 
 The documentation of the `overlay` module shows how to write a driver: `cargo doc --open`.
 
-## On a board
-
-Overlays cannot be loaded from Rust yet, so load the design with PYNQ first. Then build on any machine:
+## Building for a board
 
 ```bash
 rustup target add aarch64-unknown-linux-musl
-cargo build --release --examples --target aarch64-unknown-linux-musl
+cargo build --release --target aarch64-unknown-linux-musl
 ```
 
-Copy `inspect` and `buffers` from `target/aarch64-unknown-linux-musl/release/examples` to the board. Check
-that buffers work, which does not need a design:
-
-```bash
-sudo ./buffers
-```
-
-Time reads of a register. Choose one that has no side effects when read:
-
-```bash
-sudo ./inspect DESIGN.hwh IP INTERFACE OFFSET
-```
+This gives static binaries and needs no cross compiler.
 
 ## Tests
 
