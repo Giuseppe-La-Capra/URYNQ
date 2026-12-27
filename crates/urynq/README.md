@@ -9,8 +9,7 @@ time spent in Python between two hardware operations matters.
 | Registers and memories (MMIO) | done, not yet run on a board |
 | Drivers for any IP, with or without an address | done |
 | Buffers, through the `zocl` kernel driver (XRT is not needed) | done, not yet run on a board |
-| AXI DMA in simple mode | done, not yet run on a board |
-| AXI DMA with scatter-gather | planned |
+| AXI DMA: simple mode, scatter-gather and cyclic mode, waiting by polling or interrupt | done, not yet run on a board |
 | AXI GPIO, AXI IIC, AXI4-Stream switch drivers | done, not yet run on a board |
 | Loading overlays: bitstream, PL clocks, port widths, shutdown managers, device tree | done, not yet run on a board |
 | RF clocks (`xrfclk`) | done, not yet run on a board |

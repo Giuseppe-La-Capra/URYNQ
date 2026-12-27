@@ -31,12 +31,14 @@ use std::{
 use crate::{
     hwh::Parameters,
     memory::{barrier, Element},
-    Buffer, Driver, Error, Ip, Mmio, Reg, Result,
+    Buffer, Driver, Error, Interrupt, Ip, Memory, Mmio, Reg, Result,
 };
 
-/// An AXI DMA engine in direct register mode, also known as simple mode.
+/// An AXI DMA engine, in direct register mode (simple mode) or with scatter-gather, as the engine was
+/// built.
 ///
-/// Engines built with scatter-gather are not supported yet.
+/// With scatter-gather, a transfer is split into blocks as PYNQ does it, described in a buffer that is
+/// allocated for each transfer.
 #[derive(Debug)]
 pub struct AxiDma {
     /// Copies from memory to a stream, if the engine was built with this channel.
@@ -55,7 +57,13 @@ pub struct Channel {
     address_low: Reg,
     address_high: Reg,
     length: Reg,
-    /// Longest transfer in bytes.
+    /// `CURDESC` and `TAILDESC`, low and high words, for scatter-gather.
+    descriptors: [Reg; 4],
+    /// Where descriptors come from, if the engine has scatter-gather.
+    sg: Option<Memory>,
+    /// The `mm2s_introut` or `s2mm_introut` of the channel, if it is connected.
+    interrupt: Option<Interrupt>,
+    /// Longest transfer, or block of a scatter-gather transfer, in bytes.
     max_len: usize,
     /// What the address of a transfer has to be a multiple of.
     align: u64,
@@ -77,6 +85,12 @@ const CONTROL_RESET: u32 = 1 << 2;
 const STATUS_HALTED: u32 = 1 << 0;
 const STATUS_IDLE: u32 = 1 << 1;
 const STATUS_ERRORS: u32 = 0b111 << 4;
+const STATUS_SG_ERRORS: u32 = 0b111 << 8;
+const CONTROL_CYCLIC: u32 = 1 << 4;
+/// Interrupt on complete, in the control and status registers.
+const IOC: u32 = 1 << 12;
+/// Words of a scatter-gather descriptor, which PYNQ spaces 64 bytes apart.
+const DESCRIPTOR_WORDS: usize = 16;
 
 /// How long to wait for the engine to stop or reset. Either normally takes well under a microsecond.
 const PATIENCE: Duration = Duration::from_millis(10);
@@ -88,17 +102,25 @@ impl Driver for AxiDma {
     fn new(ip: Ip) -> Result<Self> {
         let module = ip.module();
         let p = &module.parameters;
-        if p.int("c_include_sg")? != 0 {
-            return Err(Error::Unsupported(format!("scatter-gather, which {} is built with", module.path)));
+        let sg = p.int("c_include_sg")? != 0;
+        if sg && p.int("c_micro_dma")? != 0 {
+            return Err(Error::Unsupported("micro and scatter-gather modes at the same time".into()));
         }
+        let sg = match sg {
+            false => None,
+            true if ip.is_simulated() => Some(Memory::simulated()),
+            true => Some(Memory::open()?),
+        };
+        let interrupts = [ip.interrupt("mm2s_introut").ok(), ip.interrupt("s2mm_introut").ok()];
         let mmio = ip.mmio("S_AXI_LITE")?;
         let engine = Engine { control: mmio.reg(0)?, path: module.path.clone(), _ip: ip };
         let engine = Arc::new(engine);
         engine.reset()?;
         let p = &engine._ip.module().parameters;
+        let [tx, rx] = interrupts;
         Ok(Self {
-            send: Channel::new(&engine, &mmio, p, false)?,
-            receive: Channel::new(&engine, &mmio, p, true)?,
+            send: Channel::new(&engine, &mmio, p, false, sg.clone(), tx)?,
+            receive: Channel::new(&engine, &mmio, p, true, sg, rx)?,
         })
     }
 }
@@ -119,7 +141,14 @@ impl Engine {
 }
 
 impl Channel {
-    fn new(engine: &Arc<Engine>, mmio: &Mmio, p: &Parameters, receives: bool) -> Result<Option<Self>> {
+    fn new(
+        engine: &Arc<Engine>,
+        mmio: &Mmio,
+        p: &Parameters,
+        receives: bool,
+        sg: Option<Memory>,
+        interrupt: Option<Interrupt>,
+    ) -> Result<Option<Self>> {
         let (name, base) = if receives { ("s2mm", 0x30) } else { ("mm2s", 0x00) };
         if p.int(&format!("c_include_{name}"))? == 0 {
             return Ok(None);
@@ -138,6 +167,14 @@ impl Channel {
             address_low: mmio.reg(base + 0x18)?,
             address_high: mmio.reg(base + 0x1C)?,
             length: mmio.reg(base + 0x28)?,
+            descriptors: [
+                mmio.reg(base + 0x08)?,
+                mmio.reg(base + 0x0C)?,
+                mmio.reg(base + 0x10)?,
+                mmio.reg(base + 0x14)?,
+            ],
+            sg,
+            interrupt,
             max_len: usize::try_from(max_len).unwrap_or(usize::MAX),
             align: if p.int(&format!("c_include_{name}_dre"))? != 0 { 1 } else { word.max(1) },
             address_end: 1u64.checked_shl(p.parse("c_addr_width")?).unwrap_or(u64::MAX),
@@ -172,7 +209,7 @@ impl Channel {
         }
         let bytes = elements.len() * size_of::<T>();
         let address = buffer.phys_addr() + (elements.start * size_of::<T>()) as u64;
-        if bytes == 0 || bytes > self.max_len {
+        if bytes == 0 || (bytes > self.max_len && self.sg.is_none()) {
             let max = self.max_len;
             return Err(self.engine.error(format!("cannot transfer {bytes} bytes; the limit is {max}")));
         }
@@ -183,6 +220,10 @@ impl Channel {
         if address.checked_add(bytes as u64).is_none_or(|end| end > self.address_end) {
             return Err(self.engine.error(format!("the engine cannot reach a buffer at {address:#x}")));
         }
+        if self.sg.is_some() {
+            let descriptors = self.start_sg(address, bytes, false)?;
+            return Ok(Transfer { channel: self, buffer: ManuallyDrop::new(buffer), bytes, descriptors });
+        }
         self.make_ready()?;
 
         barrier();
@@ -190,7 +231,86 @@ impl Channel {
         self.address_high.write((address >> 32) as u32);
         // Writing the length starts the transfer.
         self.length.write(bytes as u32);
-        Ok(Transfer { channel: self, buffer: ManuallyDrop::new(buffer), bytes })
+        Ok(Transfer { channel: self, buffer: ManuallyDrop::new(buffer), bytes, descriptors: None })
+    }
+
+    /// Sends a whole buffer over and over until stopped: PYNQ's cyclic mode, for scatter-gather
+    /// engines.
+    pub fn start_cyclic<T: Element>(&mut self, buffer: Buffer<T>) -> Result<Cyclic<'_, T>> {
+        if self.receives || self.sg.is_none() {
+            return Err(self.engine.error("cyclic mode is only for the send channel with scatter-gather"));
+        }
+        let bytes = size_of_val::<[T]>(&buffer);
+        if bytes == 0 || buffer.phys_addr() % self.align != 0 {
+            return Err(self.engine.error("cannot send this buffer"));
+        }
+        let descriptors = self.start_sg(buffer.phys_addr(), bytes, true)?;
+        Ok(Cyclic { channel: self, buffer: ManuallyDrop::new(buffer), _descriptors: descriptors })
+    }
+
+    /// Describes and starts a scatter-gather transfer, as PYNQ's `_SGDMAChannel.transfer`.
+    fn start_sg(&mut self, address: u64, bytes: usize, cyclic: bool) -> Result<Option<Buffer<u32>>> {
+        if self.status.read() & STATUS_HALTED == 0 {
+            return Err(self.engine.error("the channel is not halted; a transfer is still in progress"));
+        }
+        let align = self.align as usize;
+        let mut block = self.max_len - self.max_len % align;
+        if block > bytes {
+            // Always at least two descriptors.
+            block = bytes / 2;
+            block -= block % align;
+        }
+        if block == 0 {
+            return Err(self.engine.error(format!("cannot split {bytes} bytes into blocks of {align}")));
+        }
+        let count = bytes.div_ceil(block);
+        let memory = self.sg.as_ref().expect("scatter-gather");
+        let mut d = memory.alloc::<u32>(count * DESCRIPTOR_WORDS)?;
+        let first = d.phys_addr();
+        let at = |i: usize| first + (i * DESCRIPTOR_WORDS * 4) as u64;
+        let mut remain = bytes;
+        for i in 0..count {
+            let w = &mut d[i * DESCRIPTOR_WORDS..(i + 1) * DESCRIPTOR_WORDS];
+            let next = if cyclic && i == count - 1 { first } else { at((i + 1) % count) };
+            (w[0], w[1]) = (next as u32, (next >> 32) as u32);
+            let len = remain.min(block);
+            remain -= len;
+            let data = address + (i * block) as u64;
+            (w[2], w[3]) = (data as u32, (data >> 32) as u32);
+            w[6] = len as u32;
+            if i == 0 {
+                w[6] |= 1 << 27;
+            }
+            if remain == 0 {
+                w[6] |= 1 << 26;
+            }
+        }
+        self.halt();
+        barrier();
+        self.descriptors[0].write(first as u32);
+        self.descriptors[1].write((first >> 32) as u32);
+        let mut control = CONTROL_RUN;
+        if cyclic {
+            control |= CONTROL_CYCLIC;
+        }
+        if self.interrupt.is_some() {
+            control |= IOC;
+        }
+        self.control.write(control);
+        if !wait_until(|| self.status.read() & STATUS_HALTED == 0) {
+            return Err(self.engine.error("the channel does not start"));
+        }
+        // Writing the tail starts fetching descriptors. In cyclic mode it points past the last one.
+        let tail = if cyclic { at(count) } else { at(count - 1) };
+        self.descriptors[2].write(tail as u32);
+        self.descriptors[3].write((tail >> 32) as u32);
+        Ok(Some(d))
+    }
+
+    /// Stops the channel, as PYNQ's `stop`.
+    fn halt(&self) -> bool {
+        self.control.write(0);
+        wait_until(|| self.status.read() & STATUS_HALTED != 0)
     }
 
     /// Makes sure that the channel is running and has nothing to do.
@@ -203,7 +323,7 @@ impl Channel {
             // Only possible if an earlier `Transfer` was leaked instead of dropped.
             return Err(self.engine.error("a transfer is still in progress"));
         }
-        self.control.write(CONTROL_RUN);
+        self.control.write(if self.interrupt.is_some() { CONTROL_RUN | IOC } else { CONTROL_RUN });
         if wait_until(|| self.status.read() & STATUS_HALTED == 0) {
             Ok(())
         } else {
@@ -213,8 +333,7 @@ impl Channel {
 
     /// Ends a transfer early. Returns whether the engine is certain not to touch the buffer again.
     fn stop(&self) -> bool {
-        self.control.write(0);
-        wait_until(|| self.status.read() & STATUS_HALTED != 0) || self.engine.reset().is_ok()
+        self.halt() || self.engine.reset().is_ok()
     }
 }
 
@@ -229,13 +348,28 @@ pub struct Transfer<'a, T: Element> {
     buffer: ManuallyDrop<Buffer<T>>,
     /// Requested length.
     bytes: usize,
+    /// The descriptors of a scatter-gather transfer, freed when it ends.
+    descriptors: Option<Buffer<u32>>,
 }
 
 impl<T: Element> Transfer<'_, T> {
     /// Whether the transfer has finished, successfully or not. Reads one register.
     #[inline]
     pub fn is_done(&self) -> bool {
-        self.channel.status.read() & (STATUS_IDLE | STATUS_HALTED | STATUS_ERRORS) != 0
+        self.channel.status.read() & (STATUS_IDLE | STATUS_HALTED | STATUS_ERRORS | STATUS_SG_ERRORS) != 0
+    }
+
+    /// Like [`Transfer::wait`], but sleeps on the channel's interrupt instead of reading the status
+    /// register: PYNQ's `wait_async`. Fails if the interrupt of the channel is not connected.
+    pub fn wait_interrupt(self) -> Result<(Buffer<T>, usize)> {
+        let Some(interrupt) = &self.channel.interrupt else {
+            return Err(self.channel.engine.error("the interrupt of this channel is not connected"));
+        };
+        while !self.is_done() {
+            interrupt.wait()?;
+        }
+        self.channel.status.write(IOC);
+        self.wait()
     }
 
     /// Waits for the transfer to finish, and returns the buffer and the number of bytes transferred.
@@ -246,35 +380,53 @@ impl<T: Element> Transfer<'_, T> {
     ///
     /// If the transfer failed, the engine is reset and the buffer is released.
     pub fn wait(self) -> Result<(Buffer<T>, usize)> {
+        let errors = STATUS_ERRORS | STATUS_SG_ERRORS;
         let status = loop {
             let status = self.channel.status.read();
-            if status & (STATUS_IDLE | STATUS_HALTED | STATUS_ERRORS) != 0 {
+            if status & (STATUS_IDLE | STATUS_HALTED | errors) != 0 {
                 break status;
             }
             std::hint::spin_loop();
         };
-        if status & (STATUS_ERRORS | STATUS_HALTED) != 0 {
-            let reason = match status & STATUS_ERRORS {
+        // A scatter-gather channel may halt when it is done.
+        let interrupted = status & STATUS_HALTED != 0 && self.descriptors.is_none();
+        if status & errors != 0 || interrupted {
+            let reason = match status & errors {
                 0 => "the transfer was interrupted by a reset of the engine",
                 e if e & 1 << 4 != 0 => "internal error; the stream may have sent more than fits",
                 e if e & 1 << 5 != 0 => "the memory reported an error",
-                _ => "there is no memory at the address of the buffer",
+                e if e & 1 << 6 != 0 => "there is no memory at the address of the buffer",
+                e if e & 1 << 8 != 0 => "scatter-gather internal error (re-used completed descriptor)",
+                e if e & 1 << 9 != 0 => "scatter-gather slave error (cannot read the descriptors)",
+                _ => "scatter-gather decode error (invalid descriptor address)",
             };
             let error = self.channel.engine.error(reason);
             // Only a reset clears an error. After that, dropping `self` can release the buffer.
-            if status & STATUS_ERRORS != 0 {
+            if status & errors != 0 {
                 self.channel.engine.reset()?;
             }
             return Err(error);
         }
 
-        let bytes = if self.channel.receives {
+        let bytes = if let Some(d) = &self.descriptors {
+            barrier();
+            let mut sum = 0;
+            for status in d.chunks(DESCRIPTOR_WORDS).map(|w| w[7]) {
+                if status & 0x3000_0000 != 0 {
+                    return Err(self.channel.engine.error("error in a descriptor"));
+                }
+                sum += (status & 0x03FF_FFFF) as usize;
+            }
+            self.channel.halt();
+            sum
+        } else if self.channel.receives {
             // In this direction the register changes to what was received.
             (self.channel.length.read() as usize).min(self.bytes)
         } else {
             self.bytes
         };
-        let this = ManuallyDrop::new(self);
+        let mut this = ManuallyDrop::new(self);
+        drop(this.descriptors.take());
         // SAFETY: `this` is never dropped, so the buffer is taken only once.
         let buffer = ManuallyDrop::into_inner(unsafe { ptr::read(&this.buffer) });
         barrier();
@@ -288,8 +440,54 @@ impl<T: Element> Drop for Transfer<'_, T> {
             barrier();
             // SAFETY: `wait` did not take the buffer, or this would not run.
             unsafe { ManuallyDrop::drop(&mut self.buffer) };
+        } else if let Some(d) = self.descriptors.take() {
+            // The engine may still read them.
+            std::mem::forget(d);
         }
         // Otherwise the engine may still write to the buffer. Losing the memory is the safe choice.
+    }
+}
+
+/// A buffer being sent over and over, from [`Channel::start_cyclic`]. Dropping it stops the channel.
+#[must_use = "dropping it stops sending"]
+pub struct Cyclic<'a, T: Element> {
+    channel: &'a mut Channel,
+    buffer: ManuallyDrop<Buffer<T>>,
+    _descriptors: Option<Buffer<u32>>,
+}
+
+impl<T: Element> Cyclic<'_, T> {
+    /// Stops sending, as PYNQ's `stop` in cyclic mode, and returns the buffer.
+    pub fn stop(self) -> Result<Buffer<T>> {
+        let mut this = ManuallyDrop::new(self);
+        let stopped = this.channel.stop_cyclic();
+        let descriptors = this._descriptors.take();
+        if !stopped {
+            std::mem::forget(descriptors);
+            return Err(this.channel.engine.error("the channel does not stop"));
+        }
+        drop(descriptors);
+        // SAFETY: `this` is never dropped, so the buffer is taken only once.
+        Ok(ManuallyDrop::into_inner(unsafe { ptr::read(&this.buffer) }))
+    }
+}
+
+impl<T: Element> Drop for Cyclic<'_, T> {
+    fn drop(&mut self) {
+        if self.channel.stop_cyclic() {
+            // SAFETY: `stop` did not take the buffer, or this would not run.
+            unsafe { ManuallyDrop::drop(&mut self.buffer) };
+        } else if let Some(d) = self._descriptors.take() {
+            std::mem::forget(d);
+        }
+    }
+}
+
+impl Channel {
+    /// PYNQ stops a cyclic transfer by resetting the engine.
+    fn stop_cyclic(&self) -> bool {
+        self.control.write(0);
+        self.engine.reset().is_ok() && self.halt()
     }
 }
 
@@ -384,6 +582,26 @@ mod tests {
     }
 
     #[test]
+    fn scatter_gather() {
+        let sg =
+            |hwh: String| hwh.replace(r#"NAME="c_include_sg" VALUE="0""#, r#"NAME="c_include_sg" VALUE="1""#);
+        with_engine(sg, |dma, regs, memory| {
+            let mut dma = dma.unwrap();
+            let rx = dma.receive.as_mut().unwrap();
+            let transfer = rx.start(memory.alloc::<u32>(16).unwrap()).unwrap();
+            // At least two blocks, 64 bytes apart.
+            let (current, tail) = (regs.read(RX + 0x08).unwrap(), regs.read(RX + 0x10).unwrap());
+            assert_eq!(tail - current, 64);
+            let mut transfer = transfer;
+            let d = transfer.descriptors.as_mut().unwrap();
+            assert_eq!((d[6], d[16 + 6]), (32 | 1 << 27, 32 | 1 << 26));
+            (d[7], d[16 + 7]) = (32, 12);
+            regs.write(RX + 4, IDLE).unwrap();
+            assert_eq!(transfer.wait().unwrap().1, 44);
+        });
+    }
+
+    #[test]
     fn sends() {
         with_engine(same, |dma, regs, memory| {
             let mut dma = dma.unwrap();
@@ -449,9 +667,11 @@ mod tests {
             let error = dma.unwrap().receive.unwrap().start(memory.alloc::<u8>(64).unwrap()).unwrap_err();
             assert!(error.to_string().contains("cannot reach"), "{error}");
         });
-        let sg =
-            |hwh: String| hwh.replace(r#"NAME="c_include_sg" VALUE="0""#, r#"NAME="c_include_sg" VALUE="1""#);
-        with_engine(sg, |dma, _, _| assert!(matches!(dma, Err(Error::Unsupported(_)))));
+        let micro_sg = |hwh: String| {
+            hwh.replace(r#"NAME="c_include_sg" VALUE="0""#, r#"NAME="c_include_sg" VALUE="1""#)
+                .replace(r#"NAME="c_micro_dma" VALUE="0""#, r#"NAME="c_micro_dma" VALUE="1""#)
+        };
+        with_engine(micro_sg, |dma, _, _| assert!(matches!(dma, Err(Error::Unsupported(_)))));
     }
 
     #[test]

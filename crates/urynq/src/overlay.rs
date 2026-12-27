@@ -264,6 +264,11 @@ impl Ip {
         self.overlay.map(segment)
     }
 
+    /// Whether the overlay is simulated.
+    pub(crate) fn is_simulated(&self) -> bool {
+        self.overlay.is_simulated()
+    }
+
     /// The interrupt signal `pin` of this IP, such as `ip2intc_irpt`.
     pub fn interrupt(&self, pin: &str) -> Result<Interrupt> {
         Interrupt::new(&self.overlay, &format!("{}/{pin}", self.module().path))
