@@ -395,8 +395,7 @@ fn uio_for_irq(root: &Path, irq: u32) -> Result<PathBuf> {
     let name = text
         .lines()
         .map(|line| line.split_whitespace().collect::<Vec<_>>())
-        .filter(|cols| cols.len() >= 7 && cols[cols.len() - 3] == irq.to_string())
-        .next_back()
+        .rfind(|cols| cols.len() >= 7 && cols[cols.len() - 3] == irq.to_string())
         .map(|cols| cols[cols.len() - 1].to_owned());
     let not_found = || Error::NotFound { kind: "UIO device for interrupt", name: irq.to_string() };
     let name = name.ok_or_else(not_found)?;
