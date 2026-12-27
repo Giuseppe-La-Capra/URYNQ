@@ -4,6 +4,7 @@
 //!
 //! * [`overlay`]: loading a design into the programmable logic, and drivers for the IP in it.
 //! * [`bitstream`]: reading bitstream files (`.bit`).
+//! * [`rfclk`]: the clock chips of RFSoC boards.
 //! * [`dma`]: the driver for the AXI DMA engine.
 //! * [`memory`]: buffers that hardware can read and write.
 //! * [`mmio`]: reading and writing registers and memories.
@@ -44,6 +45,7 @@ mod load;
 pub mod memory;
 pub mod mmio;
 pub mod overlay;
+pub mod rfclk;
 mod system;
 
 pub use error::{Error, Result};

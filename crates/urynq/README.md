@@ -12,7 +12,8 @@ time spent in Python between two hardware operations matters.
 | AXI DMA in simple mode | done, not yet run on a board |
 | AXI DMA with scatter-gather | planned |
 | Loading overlays: bitstream, PL clocks, port widths, shutdown managers, device tree | done, not yet run on a board |
-| RF data converters and RF clocks (`xrfdc`, `xrfclk`) | planned |
+| RF clocks (`xrfclk`) | done, not yet run on a board |
+| RF data converters (`xrfdc`) | planned |
 | Interrupts, GPIO, partial reconfiguration | planned |
 
 ## Differences from PYNQ
