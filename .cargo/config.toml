@@ -1,3 +1,7 @@
-# Static binaries that run on any 64-bit ARM board, without installing a cross compiler.
+# Static binaries for the board, without installing a cross compiler:
+# aarch64 for Zynq UltraScale+ and RFSoC, armv7 for Zynq-7000.
 [target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.armv7-unknown-linux-musleabihf]
 linker = "rust-lld"

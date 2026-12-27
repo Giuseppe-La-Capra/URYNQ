@@ -2,6 +2,21 @@
 
 ![python](https://github.com/Xilinx/PYNQ/workflows/Python/badge.svg)
 
+## URYNQ: PYNQ in Rust
+
+This fork adds URYNQ, a port of PYNQ to Rust, in [`crates/urynq`](crates/urynq). It loads overlays at
+run time and drives the IP in them like PYNQ, from programs that compile to static binaries for the
+board, for work where the time spent in Python between two hardware operations matters.
+
+- [`crates/urynq/README.md`](crates/urynq/README.md): what is ported, what differs from PYNQ, and how
+  to build.
+- [`crates/urynq/MIGRATING.md`](crates/urynq/MIGRATING.md): PYNQ's API next to URYNQ's.
+- `cargo doc --open` in `crates/urynq`: the API documentation.
+
+The Python package below is kept as the reference for the port. Its documentation follows.
+
+## PYNQ
+
 PYNQ is an open-source project from AMD that makes it easy to design embedded
 systems with AMD adaptive SoCs. Using the Python language and libraries,
 designers can exploit the benefits of programmable logic and processors to
