@@ -1,0 +1,31 @@
+The files in src/ are from AMD's embeddedsw repository, commit
+b3d8b420b421730ea505da55b42174dc90f885c1 (the submodule pinned by PYNQ), unchanged: the files that
+are compiled, and their headers, from XilinxProcessorIPLib/drivers/{v_hdmi_common, v_hdmirxss,
+v_hdmirx, v_hdmitxss, v_hdmitx, video_common, vphy, vtc}/src, and xstatus.h (in src/bsp) from
+lib/bsp/standalone/src/common. Each has its own copyright notice (Xilinx, Inc. and Advanced Micro
+Devices, Inc.) and:
+
+SPDX-License-Identifier: MIT
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+pynq/hdmi_functions.c is PYNQ's pynq/lib/_pynq/_xhdmi/hdmi_functions.c, unchanged:
+
+Copyright (c) 2018, Xilinx, Inc.
+SPDX-License-Identifier: BSD-3-Clause (the text is in the LICENSE file at the root of this repository)
+
+The files in include/ and glue.c are part of URYNQ and under its BSD-3-Clause license. The
+configuration values in them are those of PYNQ's generated xparameters.h and *_g.c files.

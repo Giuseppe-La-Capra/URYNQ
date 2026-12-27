@@ -339,6 +339,20 @@ led.write(true)?;
 Levels are `bool`. The pin is unexported when the `Gpio` is dropped; `release` does the same and reports
 errors.
 
+PS GPIO pins wired to a port of an IP (PYNQ's `gpio_dict`, usually through an `xlslice`) come from the
+IP, as attributes of a `DefaultIP` do in PYNQ:
+
+```python
+overlay.my_ip.reset_in.write(1)
+```
+
+```rust
+let ip = overlay.raw_ip("my_ip")?;
+ip.gpio("reset_in")?.write(true)?;
+```
+
+`Design::gpio()` lists the lines, as `gpio_dict`.
+
 ## AXI GPIO, AXI IIC and the stream switch
 
 ```python
@@ -633,6 +647,58 @@ As in PYNQ, the Video Processing Subsystem is only driven as a color space conve
 the only sensor. Frames are always uncached, so there is no `cacheable_frames`, and there is no
 `readframe_async`. A custom sensor given in `CameraOptions::sensor` is opened on the camera's Linux I2C
 bus and is not listed by `detect_sensor`.
+
+### Xilinx HDMI 2.0 subsystem
+
+Build with the `hdmi` feature, which needs clang. The classes of `pynq.lib.video.xilinx_hdmi` keep their
+names:
+
+```python
+phy = overlay.video.phy.vid_phy_controller
+rx = overlay.video.hdmi_in.frontend
+tx = overlay.video.hdmi_out.frontend
+rx.set_phy(phy)
+tx.set_phy(phy)
+tx.clocks = [dp159, idt]
+rx.start()
+tx.mode = rx.mode
+tx.start()
+```
+
+```rust
+use urynq::drivers::video::{HdmiRxSs, HdmiTxSs, VideoInFrontend, VideoOutFrontend, Vphy};
+
+let phy: Vphy = overlay.ip("video/phy/vid_phy_controller")?;
+let mut rx: HdmiRxSs = overlay.ip("video/hdmi_in/frontend")?;
+let mut tx: HdmiTxSs = overlay.ip("video/hdmi_out/frontend")?;
+rx.set_phy(&phy)?;
+tx.set_phy(&phy)?;
+tx.add_clock(move |_frequency, line_rate| dp159.set_clock(&mut iic, line_rate));
+rx.start()?;
+tx.set_mode(rx.mode()?)?;
+tx.start()?;
+```
+
+The paths are those of your design. They fit `VideoIn::with_frontend` and `VideoOut::with_frontend`
+for the pipelines.
+
+- `Vphy` is initialized when the driver is taken, so there is no `initialize()`.
+- A clock of the `clocks` list is a closure given to `add_clock`, which gets the frequency and the line
+  rate.
+- `HdmiMode()` and `DviMode()` are `hdmi_mode()` and `dvi_mode()`.
+- Waiting for a cable or a signal stops after 60 seconds, or what `set_timeout` says, instead of waiting
+  forever.
+- A failed assertion of the C drivers is logged, instead of ending the process.
+- As in PYNQ, the interrupt handlers only run while the driver polls (`start`, `wait_for_connect`,
+  `handle_events`), and the hardware configuration is fixed to that of the ZCU104 base overlay.
+
+### DisplayPort
+
+`DisplayPort()` is `DrmDriver::display_port()`, and `DrmDriver(path)` is `DrmDriver::open(path)`. What
+PYNQ's `libdisplayport.so` does is done in Rust, so there is no library to build. `newframe()` and
+`writeframe(frame)` are `new_frame()` and `write_frame(frame)`, which blocks until the page flip; there
+is no `writeframe_async`. If the display is connected to several outputs, the CRTC is that of the
+connector that has the mode, where PYNQ takes that of the last connector.
 
 ## Not ported
 

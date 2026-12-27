@@ -4,7 +4,7 @@
 //! [`HdmiWrapper`] are the HDMI pipelines of an overlay, and [`DrmDriver`] is the display output of
 //! Linux. [`MipiCamera`] is the pipeline of a MIPI CSI-2 camera.
 //!
-//! PYNQ's `xilinx_hdmi` is not supported yet.
+//! With the `hdmi` feature, `Vphy`, `HdmiRxSs` and `HdmiTxSs` drive the Xilinx HDMI 2.0 subsystem.
 
 mod clocks;
 mod common;
@@ -22,6 +22,8 @@ mod pipeline;
 pub mod sensors;
 mod video_proc_ss;
 mod vtc;
+#[cfg(feature = "hdmi")]
+mod xilinx_hdmi;
 
 pub use clocks::{Dp159, I2cMaster, Idt8t49n24, Si5324c};
 pub use common::*;
@@ -37,6 +39,8 @@ pub use mipi_camera::{CameraDiagnostics, CameraOptions, MipiCamera, MipiMode};
 pub use mipi_rx::{DphyLaneStatus, MipiRx, MipiRxStatus};
 pub use pipeline::{ColorConverter, PixelPacker};
 pub use video_proc_ss::VideoProcessingCsc;
+#[cfg(feature = "hdmi")]
+pub use xilinx_hdmi::{HdmiRxSs, HdmiTxSs, Vphy};
 
 #[cfg(test)]
 mod tests {

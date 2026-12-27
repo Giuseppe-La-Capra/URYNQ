@@ -228,7 +228,7 @@ unsafe impl Sync for Reg {}
 
 impl Reg {
     /// The address of the register in this process, for code in other languages.
-    #[cfg(feature = "rfdc")]
+    #[cfg(any(feature = "rfdc", feature = "hdmi"))]
     pub(crate) fn as_ptr(&self) -> *mut u32 {
         self.ptr
     }
