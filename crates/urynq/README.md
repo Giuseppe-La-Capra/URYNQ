@@ -22,6 +22,24 @@ documentation of the `overlay` module shows how to write a driver.
 Nothing has been run on a board yet. Everything is tested against simulated registers and files, and
 the handoff-file parser against PYNQ's own on real designs.
 
+## Using it in a project
+
+URYNQ is a library: a program for your system depends on it, as a Python script imports `pynq`. The
+quickest start is the project template, which builds for the board with one command and deploys with one
+script:
+
+```bash
+templates/new-project.sh my-system ../my-system
+```
+
+See [`templates/urynq-app/README.md`](../../templates/urynq-app/README.md). In an existing Rust project,
+add the dependency to its `Cargo.toml`, and copy the template's `.cargo/config.toml` for the board
+builds:
+
+```toml
+urynq = { git = "https://github.com/Giuseppe-La-Capra/URYNQ", branch = "master" }
+```
+
 ## What is ported
 
 | Area | State |
