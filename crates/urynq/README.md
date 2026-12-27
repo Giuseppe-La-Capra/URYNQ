@@ -18,6 +18,7 @@ time spent in Python between two hardware operations matters.
 | PS GPIO through sysfs | done, not yet run on a board |
 | Power monitoring (PMBus) | done, not yet run on a board |
 | Interrupts: UIO and AXI interrupt controllers, as PYNQ, blocking instead of asyncio | done, not yet run on a board |
+| Video: VDMA, HDMI, DVI, DRM, ... | done, not yet run on a board |
 | Partial reconfiguration | planned |
 
 ## Differences from PYNQ

@@ -3,3 +3,4 @@
 pub mod axigpio;
 pub mod axiswitch;
 pub mod iic;
+pub mod video;
