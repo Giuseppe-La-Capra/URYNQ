@@ -14,11 +14,49 @@
 //! # Ok::<(), urynq::Error>(())
 //! ```
 //!
-//! Waiting for a pin to reach a value, which PYNQ does with interrupts, is not supported yet.
+//! If the interrupt of the controller is connected, [`Wires::wait_for_value`] and
+//! [`Channel::wait_for_interrupt`] block until the inputs change, as the coroutines of PYNQ do.
 
-use std::ops::Range;
+use std::{
+    ops::Range,
+    sync::{Arc, Mutex, OnceLock, PoisonError},
+};
 
-use crate::{Driver, Error, Ip, Mmio, Reg, Result};
+use crate::{Driver, Error, Interrupt, Ip, Mmio, Reg, Result};
+
+/// Interrupt registers. Writing a 1 to a bit of the status register toggles it.
+const GIER: usize = 0x11c;
+const ISR: usize = 0x120;
+const IER: usize = 0x128;
+
+/// The name of the interrupt signal of the IP.
+const INTERRUPT_PIN: &str = "ip2intc_irpt";
+
+/// What the channels share to wait for interrupts.
+#[derive(Debug)]
+struct Interrupts {
+    status: Reg,
+    enable: Reg,
+    /// Guards changes of the enable register, which has a bit for each channel.
+    changing: Mutex<()>,
+    line: OnceLock<Interrupt>,
+    ip: Arc<Ip>,
+}
+
+impl Interrupts {
+    fn line(&self) -> Result<&Interrupt> {
+        if let Some(line) = self.line.get() {
+            return Ok(line);
+        }
+        let line = self.ip.interrupt(INTERRUPT_PIN)?;
+        Ok(self.line.get_or_init(|| line))
+    }
+
+    fn set_enabled(&self, mask: u32, enabled: bool) {
+        let _guard = self.changing.lock().unwrap_or_else(PoisonError::into_inner);
+        self.enable.modify(|old| if enabled { old | mask } else { old & !mask });
+    }
+}
 
 /// The way the pins of a channel are used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -41,19 +79,25 @@ pub struct Channel {
     length: usize,
     /// The last value written, which is what output pins read back.
     value: u32,
+    /// The bit of this channel in the interrupt registers.
+    interrupt_bit: u32,
+    interrupts: Option<Arc<Interrupts>>,
 }
 
 /// The number of pins in a channel, until [`Channel::set_length`] changes it.
 const DEFAULT_LENGTH: usize = 32;
 
 impl Channel {
-    fn new(mmio: &Mmio, base: usize) -> Result<Self> {
+    fn new(mmio: &Mmio, index: usize, interrupts: Option<Arc<Interrupts>>) -> Result<Self> {
+        let base = index * 8;
         Ok(Self {
             data: mmio.reg(base)?,
             tristate: mmio.reg(base + 4)?,
             direction: Direction::default(),
             length: DEFAULT_LENGTH,
             value: 0,
+            interrupt_bit: 1 << index,
+            interrupts,
         })
     }
 
@@ -116,6 +160,23 @@ impl Channel {
         Ok(())
     }
 
+    /// Blocks until the interrupt of this channel is signalled, which happens when an input changes.
+    ///
+    /// Fails if the interrupt of the controller is not connected.
+    pub fn wait_for_interrupt(&mut self) -> Result<()> {
+        let Some(interrupts) = &self.interrupts else {
+            return Err(unsupported("interrupts are not available for this IP"));
+        };
+        let line = interrupts.line()?;
+        interrupts.set_enabled(self.interrupt_bit, true);
+        let outcome = line.wait();
+        if outcome.is_ok() && interrupts.status.read() & self.interrupt_bit != 0 {
+            interrupts.status.write(self.interrupt_bit);
+        }
+        interrupts.set_enabled(self.interrupt_bit, false);
+        outcome
+    }
+
     /// The tristate mask: a 1 bit makes the pin an input, and a 0 bit makes it an output.
     pub fn trimask(&self) -> u32 {
         self.tristate.read()
@@ -149,6 +210,20 @@ impl Wires<'_> {
                 Ok((self.channel.read()? >> self.start) & self.mask())
             }
         }
+    }
+
+    /// Blocks until the pins read `value`, waiting for the interrupt of the channel in between.
+    ///
+    /// Fails for output pins, and if the pins do not have the value and the interrupt of the controller
+    /// is not connected.
+    pub fn wait_for_value(&mut self, value: u32) -> Result<()> {
+        if self.channel.direction == Direction::Output {
+            return Err(unsupported("waiting for an output channel"));
+        }
+        while self.read()? != value {
+            self.channel.wait_for_interrupt()?;
+        }
+        Ok(())
     }
 
     /// Sets the pins from the bits of `value`, with bit 0 being the lowest pin. For pins that are
@@ -208,7 +283,8 @@ pub struct AxiGpio {
     pub channel1: Channel,
     /// The second channel.
     pub channel2: Channel,
-    _ip: Ip,
+    has_interrupts: bool,
+    _ip: Arc<Ip>,
 }
 
 impl Driver for AxiGpio {
@@ -216,7 +292,27 @@ impl Driver for AxiGpio {
 
     fn new(ip: Ip) -> Result<Self> {
         let mmio = ip.mmio("S_AXI")?;
-        Ok(Self { channel1: Channel::new(&mmio, 0)?, channel2: Channel::new(&mmio, 8)?, _ip: ip })
+        let pin = format!("{}/{INTERRUPT_PIN}", ip.module().path);
+        let has_interrupts = ip.design().interrupts()?.pins.contains_key(&pin);
+        let ip = Arc::new(ip);
+        let interrupts = if has_interrupts {
+            mmio.write(GIER, 0x8000_0000)?;
+            Some(Arc::new(Interrupts {
+                status: mmio.reg(ISR)?,
+                enable: mmio.reg(IER)?,
+                changing: Mutex::new(()),
+                line: OnceLock::new(),
+                ip: ip.clone(),
+            }))
+        } else {
+            None
+        };
+        Ok(Self {
+            channel1: Channel::new(&mmio, 0, interrupts.clone())?,
+            channel2: Channel::new(&mmio, 1, interrupts)?,
+            has_interrupts,
+            _ip: ip,
+        })
     }
 }
 
@@ -228,6 +324,11 @@ impl AxiGpio {
             2 => Ok(&mut self.channel2),
             _ => Err(Error::NotFound { kind: "channel", name: number.to_string() }),
         }
+    }
+
+    /// Whether the interrupt of the controller is connected, so that its inputs can be waited for.
+    pub fn has_interrupts(&self) -> bool {
+        self.has_interrupts
     }
 
     /// Sets the number of pins in a channel, 1 or 2.
@@ -293,5 +394,23 @@ mod tests {
         gpio.set_length(4, 1).unwrap();
         assert!(matches!(gpio.pin(4), Err(Error::NotFound { .. })));
         assert!(matches!(gpio.wires(30..33), Err(Error::BitRange { .. })));
+    }
+
+    #[test]
+    fn connected_interrupts_are_enabled_at_the_start() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/interrupts.hwh");
+        let overlay = Overlay::simulated(Design::from_file(path).unwrap());
+        let mut gpio: AxiGpio = overlay.ip("gpio").unwrap();
+        assert!(gpio.has_interrupts());
+        let segment = &overlay.design().module("gpio").unwrap().segments[0];
+        assert_eq!(overlay.map(segment).unwrap().read(GIER).unwrap(), 0x8000_0000);
+        // The inputs already have the value, so this does not block.
+        gpio.pin(0).unwrap().wait_for_value(0).unwrap();
+
+        let other = Overlay::simulated(DESIGN.parse::<Design>().unwrap());
+        let mut gpio: AxiGpio = other.ip("gpio").unwrap();
+        assert!(!gpio.has_interrupts());
+        assert!(gpio.channel2.wait_for_interrupt().is_err());
+        assert!(gpio.pin(0).unwrap().wait_for_value(1).is_err());
     }
 }
