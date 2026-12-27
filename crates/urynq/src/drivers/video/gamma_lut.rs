@@ -35,6 +35,20 @@ impl Driver for GammaLut {
     }
 }
 
+fn check(black_level: f32, gains: [f32; 3], gamma: f32) -> Result<()> {
+    let invalid = |what: &str| Error::Unsupported(what.into());
+    if !gains.iter().all(|g| g.is_finite() && *g >= 0.0) {
+        return Err(invalid("gains must be finite and not negative"));
+    }
+    if !(0.0..=255.0).contains(&black_level) {
+        return Err(invalid("black_level must be between 0 and 255"));
+    }
+    if !gamma.is_finite() || gamma <= 0.0 {
+        return Err(invalid("gamma must be finite and greater than zero"));
+    }
+    Ok(())
+}
+
 /// The curve of one channel: the pedestal is removed, the gain applied, then the gamma.
 fn curve(black_level: f32, gain: f32, gamma: f32) -> [u16; 256] {
     let span = (255.0 - black_level).max(1.0);
@@ -60,23 +74,22 @@ impl GammaLut {
         gains: [f32; 3],
         gamma: f32,
     ) -> Result<()> {
-        let invalid = |what: &str| Error::Unsupported(what.into());
-        if !gains.iter().all(|g| g.is_finite() && *g >= 0.0) {
-            return Err(invalid("gains must be finite and not negative"));
-        }
-        if !(0.0..=255.0).contains(&black_level) {
-            return Err(invalid("black_level must be between 0 and 255"));
-        }
-        if !gamma.is_finite() || gamma <= 0.0 {
-            return Err(invalid("gamma must be finite and greater than zero"));
-        }
+        check(black_level, gains, gamma)?;
         self.regs.write(WIDTH, width.into())?;
         self.regs.write(HEIGHT, height.into())?;
         self.regs.write(VIDEO_FORMAT, 0)?;
+        self.set_curve(black_level, gains, gamma)?;
+        self.regs.write(AP_CTRL, AP_START_AUTO_RESTART)
+    }
+
+    /// Writes the transfer curve of [`GammaLut::configure`] to all three tables, which can be done
+    /// while running.
+    pub(crate) fn set_curve(&mut self, black_level: f32, gains: [f32; 3], gamma: f32) -> Result<()> {
+        check(black_level, gains, gamma)?;
         for (channel, gain) in [Channel::Red, Channel::Green, Channel::Blue].into_iter().zip(gains) {
             self.set_lut(channel, &curve(black_level, gain, gamma))?;
         }
-        self.regs.write(AP_CTRL, AP_START_AUTO_RESTART)
+        Ok(())
     }
 
     /// Writes the table of one channel.

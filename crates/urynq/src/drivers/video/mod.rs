@@ -2,9 +2,9 @@
 //!
 //! [`AxiVdma`] moves [`Frame`]s between memory and video streams. [`VideoIn`], [`VideoOut`] and
 //! [`HdmiWrapper`] are the HDMI pipelines of an overlay, and [`DrmDriver`] is the display output of
-//! Linux.
+//! Linux. [`MipiCamera`] is the pipeline of a MIPI CSI-2 camera.
 //!
-//! PYNQ's `xilinx_hdmi`, `mipi_rx`, `mipi_camera`, `video_proc_ss` and `sensors` are not supported yet.
+//! PYNQ's `xilinx_hdmi` is not supported yet.
 
 mod clocks;
 mod common;
@@ -16,7 +16,11 @@ mod frame;
 mod frontend;
 mod gamma_lut;
 mod hierarchies;
+mod mipi_camera;
+mod mipi_rx;
 mod pipeline;
+pub mod sensors;
+mod video_proc_ss;
 mod vtc;
 
 pub use clocks::{Dp159, I2cMaster, Idt8t49n24, Si5324c};
@@ -29,7 +33,10 @@ pub use frame::Frame;
 pub use frontend::{VideoInFrontend, VideoOutFrontend};
 pub use gamma_lut::{Channel as GammaChannel, GammaLut};
 pub use hierarchies::{HdmiWrapper, VideoIn, VideoOut};
+pub use mipi_camera::{CameraDiagnostics, CameraOptions, MipiCamera, MipiMode};
+pub use mipi_rx::{DphyLaneStatus, MipiRx, MipiRxStatus};
 pub use pipeline::{ColorConverter, PixelPacker};
+pub use video_proc_ss::VideoProcessingCsc;
 
 #[cfg(test)]
 mod tests {
