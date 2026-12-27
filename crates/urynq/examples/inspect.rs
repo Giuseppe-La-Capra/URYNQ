@@ -1,7 +1,7 @@
 //! Lists what a handoff file describes, or times reads of one register on a board.
 //!
 //! ```text
-//! inspect DESIGN.hwh                          list the addressable IP and the clocks
+//! inspect DESIGN.hwh                          list the IP and the clocks
 //! inspect DESIGN.hwh IP INTERFACE OFFSET      time reads of a register (as root, on the board)
 //! ```
 //!
@@ -12,7 +12,14 @@ use std::{env, error::Error, hint::black_box, time::Instant};
 
 use urynq::Design;
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [hwh] => list(&Design::from_file(hwh)?),
@@ -23,7 +30,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 fn list(design: &Design) -> Result<(), Box<dyn Error>> {
     println!("{} for {}", design.name, design.board.as_deref().unwrap_or(&design.device));
-    for module in design.addressable() {
+    for module in design.modules() {
         println!("\n{} ({})", module.path, module.vlnv);
         for s in &module.segments {
             println!("  {:#012x} {:>#10x}  {:<12} {:?}", s.base, s.size, s.interface, s.kind);

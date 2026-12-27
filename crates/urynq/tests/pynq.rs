@@ -51,7 +51,9 @@ fn compare(hwh: &Path) {
 
     for (path, expected) in ip {
         let module = design.module(path).unwrap();
-        assert_eq!(module.vlnv.to_string(), expected["vlnv"], "{path}");
+        // PYNQ drops everything after the second number of the version.
+        let vlnv = expected["vlnv"].as_str().unwrap();
+        assert!(module.vlnv.matches(vlnv), "{path}: {} is not {vlnv}", module.vlnv);
 
         // PYNQ keeps one address range for each IP; it has to be one of ours.
         let interface = expected["interface"].as_str().unwrap();

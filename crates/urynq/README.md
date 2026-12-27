@@ -7,12 +7,24 @@ time spent in Python between two hardware operations matters.
 |---|---|
 | Handoff files (`.hwh`): IP, addresses, registers, parameters, connections, clocks | done |
 | Registers and memories (MMIO) | done, not yet run on a board |
-| Buffers (XRT) and DMA | planned |
+| Drivers for any IP, with or without an address | done |
+| Buffers, through the `zocl` kernel driver (XRT is not needed) | done, not yet run on a board |
+| AXI DMA in simple mode | done, not yet run on a board |
+| AXI DMA with scatter-gather | planned |
 | Loading overlays: bitstream, PL clocks, port widths, device tree | planned |
 | RF data converters and RF clocks (`xrfdc`, `xrfclk`) | planned |
 | Interrupts, GPIO, partial reconfiguration | planned |
 
-Unlike PYNQ, an IP with several memory-mapped interfaces keeps all of them (`Module::segments`).
+## Differences from PYNQ
+
+- Every IP in the block design can have a driver, also those without an AXI interface, such as stream
+  FIFOs. `Overlay::find` creates a driver for each IP of a type.
+- A driver gets a separate `Mmio` for each memory-mapped interface of its IP: `ip.mmio("s_axi")`.
+- Versions are kept in full. A driver for `2.0` also covers `2.0.0`, so there is no need to list both.
+- An IP can have one driver at a time.
+- A DMA transfer owns its buffer until it is finished, and reports errors instead of hanging.
+
+The documentation of the `overlay` module shows how to write a driver: `cargo doc --open`.
 
 ## On a board
 
@@ -20,10 +32,17 @@ Overlays cannot be loaded from Rust yet, so load the design with PYNQ first. The
 
 ```bash
 rustup target add aarch64-unknown-linux-musl
-cargo build --release --example inspect --target aarch64-unknown-linux-musl
+cargo build --release --examples --target aarch64-unknown-linux-musl
 ```
 
-Copy `target/aarch64-unknown-linux-musl/release/examples/inspect` to the board and time a register:
+Copy `inspect` and `buffers` from `target/aarch64-unknown-linux-musl/release/examples` to the board. Check
+that buffers work, which does not need a design:
+
+```bash
+sudo ./buffers
+```
+
+Time reads of a register. Choose one that has no side effects when read:
 
 ```bash
 sudo ./inspect DESIGN.hwh IP INTERFACE OFFSET

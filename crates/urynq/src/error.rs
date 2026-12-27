@@ -54,6 +54,35 @@ pub enum Error {
         /// Why the mapping failed.
         source: io::Error,
     },
+    /// An interface has several address ranges, so its name does not identify one.
+    Ambiguous(String),
+    /// The IP already has a driver. Drop that first.
+    InUse(String),
+    /// The driver is not for this type of IP.
+    WrongDriver {
+        /// Path of the IP.
+        path: String,
+        /// The type of the IP.
+        vlnv: String,
+        /// The types that the driver is for.
+        binds: &'static [&'static str],
+    },
+    /// A buffer could not be allocated.
+    Allocate {
+        /// The size that was asked for.
+        bytes: usize,
+        /// Why it failed.
+        source: io::Error,
+    },
+    /// The caches could not be synchronised with memory.
+    Sync(io::Error),
+    /// A DMA engine reported an error, or cannot do what was asked.
+    Dma {
+        /// Path of the engine.
+        path: String,
+        /// What is wrong.
+        reason: String,
+    },
 }
 
 impl fmt::Display for Error {
@@ -79,6 +108,16 @@ impl fmt::Display for Error {
                 }
                 Ok(())
             }
+            Error::Ambiguous(name) => {
+                write!(f, "interface {name:?} has several address ranges; choose one by index")
+            }
+            Error::InUse(path) => write!(f, "{path} is already in use"),
+            Error::WrongDriver { path, vlnv, binds } => {
+                write!(f, "{path} is {vlnv}, but the driver is for {}", binds.join(", "))
+            }
+            Error::Allocate { bytes, source } => write!(f, "cannot allocate {bytes} bytes: {source}"),
+            Error::Sync(source) => write!(f, "cannot synchronise the caches: {source}"),
+            Error::Dma { path, reason } => write!(f, "{path}: {reason}"),
         }
     }
 }
@@ -86,7 +125,10 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::File { source, .. } | Error::Map { source, .. } => Some(source),
+            Error::File { source, .. }
+            | Error::Map { source, .. }
+            | Error::Allocate { source, .. }
+            | Error::Sync(source) => Some(source),
             Error::Xml(e) => Some(e),
             _ => None,
         }

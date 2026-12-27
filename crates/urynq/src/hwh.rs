@@ -203,10 +203,13 @@ impl Design {
 
     /// Finds a module by its path, such as `radio/decimator`.
     pub fn module(&self, path: &str) -> Result<&Module> {
-        match self.by_path.get(path.trim_start_matches('/')) {
-            Some(&i) => Ok(&self.modules[i]),
-            None => Err(Error::NotFound { kind: "IP", name: path.to_owned() }),
-        }
+        self.index(path).map(|i| &self.modules[i])
+    }
+
+    /// Finds the position of a module in [`Design::modules`] by its path.
+    pub(crate) fn index(&self, path: &str) -> Result<usize> {
+        let index = self.by_path.get(path.trim_start_matches('/')).copied();
+        index.ok_or_else(|| Error::NotFound { kind: "IP", name: path.to_owned() })
     }
 
     /// The modules that the processor can address.
@@ -299,9 +302,27 @@ impl Module {
 
     /// Finds the address range answered by the given interface of this IP.
     ///
-    /// If the interface has several ranges, this is the first; use [`Module::segments`] for the rest.
+    /// Fails if the interface has several ranges. Look through [`Module::segments`] for those.
     pub fn segment(&self, interface: &str) -> Result<&Segment> {
-        find("addressable interface", &self.segments, interface, |s| &s.interface)
+        let found = find("addressable interface", &self.segments, interface, |s| &s.interface)?;
+        if self.segments.iter().filter(|s| s.interface == interface).count() > 1 {
+            return Err(Error::Ambiguous(interface.to_owned()));
+        }
+        Ok(found)
+    }
+}
+
+impl Vlnv {
+    /// Whether this type is covered by `pattern`: `vendor:library:name`, optionally with a version.
+    ///
+    /// The version can be shortened: `2.0` covers `2.0.0` and `2.0.1`, but not `2.1`.
+    pub fn matches(&self, pattern: &str) -> bool {
+        let mut parts = pattern.splitn(4, ':');
+        let same = [&self.vendor, &self.library, &self.name].iter().all(|p| parts.next() == Some(p.as_str()));
+        same && parts.next().is_none_or(|version| {
+            let rest = self.version.strip_prefix(version);
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        })
     }
 }
 
@@ -313,10 +334,13 @@ impl Segment {
     /// The programmable logic must contain this design, and keep it for as long as the window or
     /// anything derived from it is in use. See [`Mmio::map`].
     pub unsafe fn map(&self) -> Result<Mmio> {
-        let len = usize::try_from(self.size)
-            .map_err(|_| Error::Unsupported(format!("mapping {:#x} bytes at once", self.size)))?;
         // SAFETY: passed on to the caller.
-        unsafe { Mmio::map(self.base, len) }
+        unsafe { Mmio::map(self.base, self.len()?) }
+    }
+
+    pub(crate) fn len(&self) -> Result<usize> {
+        usize::try_from(self.size)
+            .map_err(|_| Error::Unsupported(format!("mapping {:#x} bytes at once", self.size)))
     }
 
     /// Finds a register by name.
@@ -628,11 +652,11 @@ fn find<'a, T>(kind: &'static str, items: &'a [T], name: &str, key: impl Fn(&T) 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// A generator with two register windows, fed by a clocking IP and streaming into a FIFO.
-    const DESIGN: &str = r#"<?xml version="1.0"?>
+    pub(crate) const DESIGN: &str = r#"<?xml version="1.0"?>
 <EDKSYSTEM>
   <SYSTEMINFO NAME="demo" DEVICE="xczu49dr" BOARD="xilinx.com:zcu216:part0:2.0"/>
   <MODULES>
@@ -670,6 +694,7 @@ mod tests {
       </ADDRESSBLOCKS>
     </MODULE>
     <MODULE FULLNAME="/rf/fifo" INSTANCE="rf_fifo" VLNV="xilinx.com:ip:axis_data_fifo:2.0">
+      <PARAMETERS><PARAMETER NAME="C_FIFO_DEPTH" VALUE="512"/></PARAMETERS>
       <BUSINTERFACES>
         <BUSINTERFACE NAME="S_AXIS" TYPE="TARGET" VLNV="xilinx.com:interface:axis:1.0" BUSNAME="stream"/>
         <BUSINTERFACE NAME="S_OPEN" TYPE="TARGET" VLNV="xilinx.com:interface:axis:1.0" BUSNAME="__NOC__"/>
@@ -734,5 +759,28 @@ mod tests {
         assert!(broken("0xA0001FFF", "lots").contains("HIGHVALUE"));
         assert!(broken("rf_fifo", "rf_gen").contains("more than one module"));
         assert!(broken("</MODULES>", "").contains("XML"));
+    }
+
+    #[test]
+    fn versions_can_be_shortened() {
+        let vlnv: Vlnv = "vlsi:ip:gen:2.0.0".parse().unwrap();
+        for pattern in ["vlsi:ip:gen", "vlsi:ip:gen:2", "vlsi:ip:gen:2.0", "vlsi:ip:gen:2.0.0"] {
+            assert!(vlnv.matches(pattern), "{pattern}");
+        }
+        for pattern in ["vlsi:ip:ge", "vlsi:ip", "vlsi:ip:gen:2.0.0.1", "vlsi:ip:gen:2.1", "other:ip:gen", ""]
+        {
+            assert!(!vlnv.matches(pattern), "{pattern}");
+        }
+        let ten: Vlnv = "vlsi:ip:gen:10.0".parse().unwrap();
+        assert!(!ten.matches("vlsi:ip:gen:1"));
+    }
+
+    #[test]
+    fn does_not_guess_between_ranges() {
+        let text = DESIGN.replace(r#"SLAVEBUSINTERFACE="s_full""#, r#"SLAVEBUSINTERFACE="s_lite""#);
+        let design: Design = text.parse().unwrap();
+        let gen = design.module("rf/gen").unwrap();
+        assert_eq!(gen.segments.len(), 2);
+        assert!(matches!(gen.segment("s_lite"), Err(Error::Ambiguous(_))));
     }
 }

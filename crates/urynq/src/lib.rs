@@ -1,9 +1,16 @@
 //! Runtime overlays for AMD/Xilinx adaptive SoCs.
 //!
-//! This is the start of a Rust counterpart to PYNQ. It currently covers two things:
+//! This is a Rust counterpart to PYNQ, for programs that need to react fast. It is made of:
 //!
+//! * [`overlay`]: a design in the programmable logic, and drivers for the IP in it.
+//! * [`dma`]: the driver for the AXI DMA engine.
+//! * [`memory`]: buffers that hardware can read and write.
+//! * [`mmio`]: reading and writing registers and memories.
 //! * [`hwh`]: reading the hardware handoff file (`.hwh`) that describes a design.
-//! * [`mmio`]: reading and writing the design's registers and memories.
+//!
+//! Loading a design is not possible yet. Load it with PYNQ and use [`Overlay::attach`].
+//!
+//! # Speed
 //!
 //! Names are resolved and bounds are checked once, when a [`Reg`] or [`Field`] is created. Using the
 //! handle afterwards is a single load or store, which is what a tight control loop needs:
@@ -26,10 +33,15 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 
+pub mod dma;
 mod error;
 pub mod hwh;
+pub mod memory;
 pub mod mmio;
+pub mod overlay;
 
 pub use error::{Error, Result};
 pub use hwh::Design;
+pub use memory::{Buffer, Memory};
 pub use mmio::{Field, Mmio, Reg};
+pub use overlay::{Driver, Ip, Overlay};

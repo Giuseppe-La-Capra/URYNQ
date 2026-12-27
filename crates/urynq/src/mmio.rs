@@ -22,7 +22,7 @@ use crate::{Error, Result};
 
 /// An owned `mmap` region, unmapped when the last handle to it goes away.
 #[derive(Debug)]
-struct Mapping {
+pub(crate) struct Mapping {
     base: *mut u8,
     len: usize,
 }
@@ -40,17 +40,26 @@ impl Drop for Mapping {
 }
 
 impl Mapping {
-    fn new(len: usize, flags: libc::c_int, fd: libc::c_int, offset: u64) -> io::Result<Self> {
-        let offset = libc::off_t::try_from(offset)
+    pub(crate) fn new(len: usize, flags: libc::c_int, fd: libc::c_int, offset: u64) -> io::Result<Self> {
+        let offset = libc::off64_t::try_from(offset)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "address is too large"))?;
         // SAFETY: a new mapping at an address chosen by the kernel cannot affect existing memory.
         let base = unsafe {
-            libc::mmap(ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE, flags, fd, offset)
+            libc::mmap64(ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE, flags, fd, offset)
         };
         if base == libc::MAP_FAILED {
             return Err(io::Error::last_os_error());
         }
         Ok(Self { base: base.cast(), len })
+    }
+
+    /// Zeroed memory that is only set aside once it is used.
+    pub(crate) fn anonymous(len: usize) -> io::Result<Self> {
+        Self::new(len, libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE, -1, 0)
+    }
+
+    pub(crate) fn base(&self) -> *mut u8 {
+        self.base
     }
 }
 
@@ -99,10 +108,13 @@ impl Mmio {
 
     /// Creates a zeroed window backed by ordinary memory, for running driver code without hardware.
     pub fn anonymous(len: usize) -> Result<Self> {
-        let flags = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS;
-        let mapping =
-            Mapping::new(len, flags, -1, 0).map_err(|source| Error::Map { phys: 0, len, source })?;
-        Ok(Self { mapping: Arc::new(mapping), start: 0, len, phys: 0 })
+        Self::simulated(0, len)
+    }
+
+    /// Like [`Mmio::anonymous`], but claims to be at `phys`.
+    pub(crate) fn simulated(phys: u64, len: usize) -> Result<Self> {
+        let mapping = Mapping::anonymous(len).map_err(|source| Error::Map { phys, len, source })?;
+        Ok(Self { mapping: Arc::new(mapping), start: 0, len, phys })
     }
 
     /// Size of the window in bytes.
