@@ -42,7 +42,7 @@ the handoff-file parser against PYNQ's own on real designs.
 | Interrupts: UIO and AXI interrupt controllers, as PYNQ, blocking instead of asyncio | done, not yet run on a board |
 | MicroBlaze subsystems: loading programs, reset, interrupts, streams (not compiling C, or RPC) | done, not yet run on a board |
 | Pmod and Grove peripheral drivers (`pynq.lib.pmod`) | done, not yet run on a board |
-| Video: VDMA, DVI/HDMI in and out with their clock chips, color conversion, pixel packing, gamma, demosaic, DRM display (not yet: the Xilinx HDMI 2.0 subsystem, MIPI, video processing subsystem) | done, not yet run on a board |
+| Video: VDMA, DVI/HDMI in and out with their clock chips, color conversion, pixel packing, gamma, demosaic, DRM display, MIPI CSI-2 camera (OV5640) with the video processing subsystem as color converter (not yet: the Xilinx HDMI 2.0 subsystem) | done, not yet run on a board |
 | Partial reconfiguration (`Overlay::pr_download`) | done, not yet run on a board |
 
 ## Differences from PYNQ

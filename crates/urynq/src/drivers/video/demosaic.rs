@@ -46,4 +46,9 @@ impl Demosaic {
         self.regs.write(BAYER_PHASE, phase as u32)?;
         self.regs.write(AP_CTRL, AP_START_AUTO_RESTART)
     }
+
+    /// Changes the Bayer phase, which can be done while running.
+    pub fn set_bayer_phase(&mut self, phase: BayerPhase) -> Result<()> {
+        self.regs.write(BAYER_PHASE, phase as u32)
+    }
 }

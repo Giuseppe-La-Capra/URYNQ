@@ -24,6 +24,20 @@
                   MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
         <MEMRANGE INSTANCE="vdma" MEMTYPE="REGISTER" BASEVALUE="0x43090000" HIGHVALUE="0x4309FFFF"
                   MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="mipi_axi_vdma" MEMTYPE="REGISTER" BASEVALUE="0x43100000" HIGHVALUE="0x4310FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="mipi_gpio_ip_reset" MEMTYPE="REGISTER" BASEVALUE="0x43110000" HIGHVALUE="0x4311FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="mipi_mipi_csi2_rx_subsyst" MEMTYPE="REGISTER" BASEVALUE="0x43120000" HIGHVALUE="0x4312FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="mipi_demosaic" MEMTYPE="REGISTER" BASEVALUE="0x43130000" HIGHVALUE="0x4313FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="mipi_gamma_lut" MEMTYPE="REGISTER" BASEVALUE="0x43140000" HIGHVALUE="0x4314FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="mipi_v_proc_sys" MEMTYPE="REGISTER" BASEVALUE="0x43150000" HIGHVALUE="0x4315FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
+        <MEMRANGE INSTANCE="mipi_pixel_pack" MEMTYPE="REGISTER" BASEVALUE="0x43160000" HIGHVALUE="0x4316FFFF"
+                  MASTERBUSINTERFACE="M_AXI_GP0" SLAVEBUSINTERFACE="S_AXI_LITE"/>
       </MEMORYMAP>
     </MODULE>
     <MODULE FULLNAME="/video/axi_vdma" INSTANCE="video_axi_vdma" VLNV="xilinx.com:ip:axi_vdma:6.3">
@@ -52,5 +66,12 @@
         <PARAMETER NAME="C_M_AXI_MM2S_ADDR_WIDTH" VALUE="32"/>
       </PARAMETERS>
     </MODULE>
+    <MODULE FULLNAME="/mipi/axi_vdma" INSTANCE="mipi_axi_vdma" VLNV="xilinx.com:ip:axi_vdma:6.3"/>
+    <MODULE FULLNAME="/mipi/gpio_ip_reset" INSTANCE="mipi_gpio_ip_reset" VLNV="xilinx.com:ip:axi_gpio:2.0"/>
+    <MODULE FULLNAME="/mipi/mipi_csi2_rx_subsyst" INSTANCE="mipi_mipi_csi2_rx_subsyst" VLNV="xilinx.com:ip:mipi_csi2_rx_subsystem:6.0"/>
+    <MODULE FULLNAME="/mipi/demosaic" INSTANCE="mipi_demosaic" VLNV="xilinx.com:ip:v_demosaic:1.1"/>
+    <MODULE FULLNAME="/mipi/gamma_lut" INSTANCE="mipi_gamma_lut" VLNV="xilinx.com:ip:v_gamma_lut:1.1"/>
+    <MODULE FULLNAME="/mipi/v_proc_sys" INSTANCE="mipi_v_proc_sys" VLNV="xilinx.com:ip:v_proc_ss:2.3"/>
+    <MODULE FULLNAME="/mipi/pixel_pack" INSTANCE="mipi_pixel_pack" VLNV="xilinx.com:hls:pixel_pack:1.0"/>
   </MODULES>
 </EDKSYSTEM>

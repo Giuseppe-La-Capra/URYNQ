@@ -604,6 +604,36 @@ of the IP.
 
 Video support is in `urynq::drivers::video`.
 
+A MIPI camera (PYNQ's `MIPICamera`) is a hierarchy driver:
+
+```rust,ignore
+use urynq::drivers::video::{CameraOptions, MipiCamera, MipiMode};
+
+let mut camera: MipiCamera = overlay.hierarchy("mipi")?;
+camera.configure(MipiMode::R1280x720_60.video_mode(24), CameraOptions::default())?;
+camera.start()?;
+let frame = camera.read_frame()?;
+camera.close()?; // the end of PYNQ's `with` block
+```
+
+| PYNQ | URYNQ |
+| --- | --- |
+| `configure(videomode, sensor=, bayer_phase=, wb_gains=, gamma=)` | `configure(mode, CameraOptions { .. })` |
+| `reconfigure(mode)` | `reconfigure(mode, 24)` |
+| `bayer_phase`, `wb_gains`, `gamma` | `bayer_phase()`, `wb_gains()`, `gamma()` and their `set_` methods |
+| `auto_white_balance()` | `auto_white_balance(4, 6)` |
+| `diagnostics()` | `diagnostics()`, a `CameraDiagnostics` |
+| `mirror()`, `flip()`, `test_pattern()` | the same |
+| `camera.sensor.awb = 'simple'` | `camera.sensor()` then `as_any_mut().downcast_mut::<Ov5640>()` and `set_awb(Awb::Simple)` |
+| a `CameraSensor` subclass | implement `sensors::CameraSensor` and pass its `SensorDriver` as `CameraOptions::sensor` |
+| `VideoProcessingCSC` | `VideoProcessingCsc`; `colorspace()` and `set_colorspace()` |
+| `MipiRx.configure(active_lanes, timeout)` | `MipiRx::configure(2, Duration::from_secs(1))` |
+
+As in PYNQ, the Video Processing Subsystem is only driven as a color space converter, and the OV5640 is
+the only sensor. Frames are always uncached, so there is no `cacheable_frames`, and there is no
+`readframe_async`. A custom sensor given in `CameraOptions::sensor` is opened on the camera's Linux I2C
+bus and is not listed by `detect_sensor`.
+
 ## Not ported
 
 - XRT devices: Alveo and other PCIe cards, `xclbin` files, XRT memory banks and the `streams` of an IP.
