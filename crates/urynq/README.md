@@ -103,7 +103,7 @@ cargo build --release --target aarch64-unknown-linux-musl --features rfdc
 
 `cargo test` runs everything against simulated registers and files. It also compares the parser with
 PYNQ's on `tests/data`: `resizer.hwh` comes from
-[PYNQ-Metadata](https://github.com/Xilinx/PYNQ-Metadata), and `interrupts.hwh` was written to cover
+[PYNQ-Metadata](https://github.com/Xilinx/PYNQ-Metadata), and `wiring.hwh` was written to cover
 interrupt wiring. To compare your own designs, run `tests/pynq_reference.py` on them (it needs
 `pynqmetadata`) and set `URYNQ_TEST_DESIGNS` to their directory.
 

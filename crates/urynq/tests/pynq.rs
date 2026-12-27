@@ -13,10 +13,11 @@ fn resizer() {
     compare(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/resizer.hwh"));
 }
 
-/// A small design written for this test, with interrupts through `xlconcat` and `axi_intc`.
+/// A small design written for this test: interrupts through `xlconcat` and `axi_intc`, and PS GPIO
+/// through `xlslice`.
 #[test]
-fn interrupts() {
-    compare(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/interrupts.hwh"));
+fn wiring() {
+    compare(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/wiring.hwh"));
 }
 
 #[test]
@@ -109,6 +110,17 @@ fn compare(hwh: &Path) {
     };
     assert_eq!(lines(&interrupts.pins), pynq["interrupt_pins"]);
     assert_eq!(lines(&interrupts.controllers), pynq["interrupt_controllers"]);
+
+    let gpio: serde_json::Map<String, Value> = design
+        .gpio()
+        .into_iter()
+        .map(|(name, line)| {
+            let mut pins = line.pins;
+            pins.sort();
+            (name, serde_json::json!([line.index, pins]))
+        })
+        .collect();
+    assert_eq!(Value::from(gpio), pynq["gpio"]);
 
     for (clock, expected) in design.pl_clocks().unwrap().iter().zip(pynq["clocks"].as_array().unwrap()) {
         let ours =

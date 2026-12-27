@@ -53,6 +53,7 @@ for path in map(pathlib.Path, sys.argv[1:]):
             name: [c.get("parent", c.get("controller", "")), c["index"], c.get("raw_irq")]
             for name, c in pynq.interrupt_controllers.items()
         },
+        "gpio": {name: [g["index"], sorted(g["pins"])] for name, g in pynq.gpio_dict.items()},
         "clocks": [
             [bool(c["enable"]), c["frequency"], c["divisor0"], c["divisor1"], c["src_sel"]]
             for _, c in sorted(pynq.clock_dict.items())

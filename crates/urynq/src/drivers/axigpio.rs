@@ -398,7 +398,7 @@ mod tests {
 
     #[test]
     fn connected_interrupts_are_enabled_at_the_start() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/interrupts.hwh");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/wiring.hwh");
         let overlay = Overlay::simulated(Design::from_file(path).unwrap());
         let mut gpio: AxiGpio = overlay.ip("gpio").unwrap();
         assert!(gpio.has_interrupts());

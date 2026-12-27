@@ -361,6 +361,18 @@ impl Ip {
         self.overlay.is_simulated()
     }
 
+    /// The PS GPIO pin that drives `pin` of this IP, as an output, as PYNQ's `DefaultIP` makes it.
+    pub fn gpio(&self, pin: &str) -> Result<crate::gpio::Gpio> {
+        let wanted = format!("{}/{pin}", self.module().path);
+        let lines = self.design().gpio();
+        let line = lines
+            .values()
+            .find(|line| line.pins.contains(&wanted))
+            .ok_or_else(|| Error::NotFound { kind: "PS GPIO pin", name: wanted.clone() })?;
+        let number = crate::gpio::Gpio::pin(line.index, None)?;
+        crate::gpio::Gpio::new(number, crate::gpio::Direction::Out)
+    }
+
     /// The interrupt signal `pin` of this IP, such as `ip2intc_irpt`.
     pub fn interrupt(&self, pin: &str) -> Result<Interrupt> {
         Interrupt::new(&self.overlay, &format!("{}/{pin}", self.module().path))

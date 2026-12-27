@@ -29,6 +29,15 @@
    "IOPLL"
   ]
  ],
+ "gpio": {
+  "slice_rst": [
+   3,
+   [
+    "gpio/reset_in",
+    "slice_rst/Dout"
+   ]
+  ]
+ },
  "interrupt_controllers": {
   "intc": [
    "",

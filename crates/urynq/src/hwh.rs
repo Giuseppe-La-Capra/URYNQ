@@ -98,6 +98,8 @@ pub struct Interface {
     pub net: Option<String>,
     /// Parameters of the interface.
     pub parameters: Parameters,
+    /// The ports of the module that make up this interface, as `(logical, physical)` names.
+    pub port_maps: Vec<(String, String)>,
 }
 
 /// Which side of a bus an [`Interface`] is.
@@ -157,6 +159,16 @@ pub struct InterruptLine {
     pub index: u32,
     /// The interrupt number of the processor, for lines straight into it.
     pub raw_irq: Option<u32>,
+}
+
+/// A group of PS GPIO pins, as an entry of PYNQ's `gpio_dict`: usually an `xlslice` of the processor's
+/// EMIO GPIO.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GpioLine {
+    /// The first PS GPIO user pin it takes, or 999 if the design does not say, as in PYNQ.
+    pub index: u32,
+    /// The pins it drives, as `module/port`.
+    pub pins: Vec<String>,
 }
 
 /// A range of addresses at which the processor reaches an IP.
@@ -321,6 +333,34 @@ impl Design {
             }
         }
         Ok(found)
+    }
+
+    /// The PS GPIO lines of the design, by the name of the block they go through, as PYNQ's
+    /// `gpio_dict`: found by following the ports of the processor's `GPIO_0` interface.
+    pub fn gpio(&self) -> BTreeMap<String, GpioLine> {
+        let mut found = BTreeMap::new();
+        let Some(ps) = self.processor() else { return found };
+        let Some(bus) = ps.interfaces.iter().find(|i| i.name == "GPIO_0") else { return found };
+        for (_, physical) in &bus.port_maps {
+            let Some(port) = ps.ports.iter().find(|p| &p.name == physical) else { continue };
+            for connection in &port.connections {
+                let Some(core) = connection.module.as_deref().and_then(|m| self.module(m).ok()) else {
+                    continue;
+                };
+                let mut pins = Vec::new();
+                if let Some(dout) = core.ports.iter().find(|p| p.name == "Dout") {
+                    pins.push(format!("{}/Dout", core.path));
+                    pins.extend(
+                        dout.connections
+                            .iter()
+                            .filter_map(|c| Some(format!("{}/{}", c.module.as_ref()?, c.port))),
+                    );
+                }
+                let index = core.parameters.int("DIN_FROM").map_or(999, |i| i as u32);
+                found.insert(core.name().to_owned(), GpioLine { index, pins });
+            }
+        }
+        found
     }
 
     /// This design with `partial`, a design for the partial region `region`, in that region: PYNQ's
@@ -787,6 +827,11 @@ fn read_module(node: Node) -> Result<Module> {
                 },
                 net: net(bus, "BUSNAME"),
                 parameters: Parameters::read(bus),
+                port_maps: child(bus, "PORTMAPS")
+                    .iter()
+                    .flat_map(|m| children(*m, "PORTMAP"))
+                    .map(|m| Ok((attr(m, "LOGICAL")?.to_owned(), attr(m, "PHYSICAL")?.to_owned())))
+                    .collect::<Result<_>>()?,
             })
         })
         .collect::<Result<_>>()?;

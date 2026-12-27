@@ -430,7 +430,7 @@ mod tests {
     use crate::Design;
 
     fn overlay() -> Overlay {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/interrupts.hwh");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/wiring.hwh");
         Overlay::simulated(Design::from_file(path).unwrap())
     }
 

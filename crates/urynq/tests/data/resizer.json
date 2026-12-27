@@ -29,6 +29,7 @@
    "IO PLL"
   ]
  ],
+ "gpio": {},
  "interrupt_controllers": {},
  "interrupt_pins": {},
  "ip": {
