@@ -1,6 +1,6 @@
 # urynq
 
-A port of PYNQ to Rust: load overlays into AMD/Xilinx adaptive SoCs at run time, and drive the IP in
+A port of [PYNQ](https://github.com/Xilinx/PYNQ) 4.1.0 to Rust: load overlays into AMD/Xilinx adaptive SoCs at run time, and drive the IP in
 them from compiled code. It is for programs where the time spent in Python between two hardware
 operations matters: a register access is a single load or store.
 
@@ -130,7 +130,6 @@ interrupt wiring. To compare your own designs, run `tests/pynq_reference.py` on 
 
 ## Licences
 
-URYNQ is under the BSD 3-Clause licence, as PYNQ. `rfdc/src` is AMD's RFdc driver under the MIT
-licence, `hdmi/src` is AMD's HDMI drivers under the MIT licence with PYNQ's `hdmi_functions.c` under
-BSD 3-Clause in `hdmi/pynq`, and `tests/data/resizer.hwh` is from PYNQ-Metadata under BSD 3-Clause;
-their licences are next to them.
+BSD 3-Clause, as PYNQ, from which URYNQ is ported and whose copyright notices it keeps: see
+[`LICENSE`](LICENSE). `rfdc/src` and `hdmi/src` are AMD's drivers under the MIT licence, and
+`tests/data/resizer.hwh` is from PYNQ-Metadata under BSD 3-Clause; their licences are next to them.

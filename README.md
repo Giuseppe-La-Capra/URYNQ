@@ -1,103 +1,54 @@
-![pynq_logo](https://github.com/Xilinx/PYNQ/raw/master/logo.png)
+# URYNQ
 
-![python](https://github.com/Xilinx/PYNQ/workflows/Python/badge.svg)
+A port of [PYNQ](https://github.com/Xilinx/PYNQ) to Rust. Like PYNQ, it loads designs into the
+programmable logic of AMD/Xilinx adaptive SoCs at run time, and drives the IP in them through
+drivers. Unlike PYNQ, programs are compiled: a register access is a single load or store, and a program
+is one static file that runs on the board without Python or libraries.
 
-## URYNQ: PYNQ in Rust
+It covers PYNQ 4.1.0 (PYNQ commit
+[`d2b03f2`](https://github.com/Xilinx/PYNQ/tree/d2b03f2f6e877a4eac80e84f094df9a73c537499)) on
+Zynq-7000, Zynq UltraScale+ and RFSoC:
 
-This fork adds URYNQ, a port of PYNQ to Rust, in [`crates/urynq`](crates/urynq). It loads overlays at
-run time and drives the IP in them like PYNQ, from programs that compile to static binaries for the
-board, for work where the time spent in Python between two hardware operations matters.
+- **Core:** loading overlays, partial reconfiguration, registers, DMA buffers, interrupts, AXI DMA, PS
+  GPIO, clocks, power sensors.
+- **RFSoC:** the RF data converters and the clock chips.
+- **Drivers from `pynq.lib`:** AXI GPIO, IIC, stream switches, board IO, audio, CMAC, the debug
+  bridge, WiFi, video (VDMA, HDMI, DisplayPort, MIPI cameras), and MicroBlaze subsystems with the Pmod
+  and Grove drivers.
 
-- [`crates/urynq/README.md`](crates/urynq/README.md): what is ported, what differs from PYNQ, and how
-  to build.
-- [`crates/urynq/MIGRATING.md`](crates/urynq/MIGRATING.md): PYNQ's API next to URYNQ's.
-- `cargo doc --open` in `crates/urynq`: the API documentation.
-- [`templates/urynq-app`](templates/urynq-app): a project template for a program that uses URYNQ;
-  `templates/new-project.sh my-system` makes a copy.
+Nothing has run on a board yet: everything is tested against simulated registers, and the handoff-file
+parser against PYNQ's own.
 
-The Python package below is kept as the reference for the port. Its documentation follows.
+## Start
 
-## PYNQ
+A program for your system uses URYNQ as a library. The template makes a new one:
 
-PYNQ is an open-source project from AMD that makes it easy to design embedded
-systems with AMD adaptive SoCs. Using the Python language and libraries,
-designers can exploit the benefits of programmable logic and processors to
-build more capable embedded systems.
-
-PYNQ users can create high performance embedded applications with
-- parallel hardware execution
-- high frame-rate video processing
-- hardware accelerated algorithms
-- real-time signal processing
-- high bandwidth IO
-- low latency control
-
-See the <a href="http://www.pynq.io/" target="_blank">PYNQ webpage</a> for an
-overview of the project, and find
-<a href="http://pynq.readthedocs.io" target="_blank">documentation on ReadTheDocs</a>
-to get started.
-
-## Precompiled Image
-
-The project currently supports <a href="https://www.pynq.io/boards.html" target="_blank">multiple boards</a>.
-
-You can download a precompiled image, write the image to a micro SD card, and boot the board from the micro SD card.
-
-## Quick Start
-
-See the <a href="http://pynq.readthedocs.io/en/latest/getting_started.html" target="_blank">Quickstart guide</a> for details on writing the image to an SD card, and getting started with a PYNQ-enabled board.
-
-## Python Source Code
-
-All Python code for the `pynq` package can be found in the `/pynq` folder. This folder can be found on the board after the board boots with the precompiled image.
-
-To update your PYNQ SD card to the latest `pynq` package, you can run the following command from a terminal connected to your board:
-
-```console
-sudo pip3 install --upgrade --upgrade-strategy only-if-needed pynq
+```bash
+git clone https://github.com/Giuseppe-La-Capra/URYNQ
+URYNQ/templates/new-project.sh my-system
+cd my-system && cargo test
 ```
 
-The `--upgrade-strategy only-if-needed` option will upgrade dependencies only in case they do not satisfy the requirements, which will speed-up the installation process and also avoid possible upgrade errors.
+[`templates/urynq-app/README.md`](templates/urynq-app/README.md) explains building for the board
+and deploying.
 
-SDK software projects and Python-C source codes are also stored along with the Python source code. After installing the `pynq` package, the compiled target files will be saved automatically into the `pynq` package.
+## Documentation
 
-## Board Files and Overlays
+- [`crates/urynq/README.md`](crates/urynq/README.md): what is ported, how it differs from PYNQ, what
+  is not ported, and building.
+- [`crates/urynq/MIGRATING.md`](crates/urynq/MIGRATING.md): PYNQ's API next to URYNQ's, for every
+  part of PYNQ.
+- `cargo doc --open` in `crates/urynq`: the API documentation.
 
-All board related files including Vivado projects, bitstreams, and example notebooks, can be found in the `/boards` folder.
+## Layout
 
-In Linux, you can rebuild the overlay by running *make* in the corresponding overlay folder (e.g. `/boards/ZCU104/base`). In Windows, you need to source the appropriate tcl files in the corresponding overlay folder.
+| Path | What |
+|---|---|
+| `crates/urynq` | The library |
+| `templates/urynq-app` | A project template for programs that use it |
+| `templates/new-project.sh` | Makes a project from the template |
 
-## Building SD Card Images
+## Licence
 
-SD card images are built from `sdbuild/` using Docker. See
-[sdbuild/README.md](sdbuild/README.md) and
-[sdbuild/BUILD_SYSTEM.md](sdbuild/BUILD_SYSTEM.md) for the image and board
-porting flows, and the
-<a href="http://pynq.readthedocs.io/en/latest/pynq_sd_card.html" target="_blank">PYNQ SD card documentation</a>.
-
-## Contribute
-
-Contributions to this repository are welcomed. Please refer to <a href="https://github.com/Xilinx/PYNQ/blob/master/CONTRIBUTING.md" target="_blank">CONTRIBUTING.md</a> 
-for how to improve PYNQ.
-
-## Support
-
-Please ask questions on the <a href="https://discuss.pynq.io" target="_blank">PYNQ support forum</a>.
-
-## Citing PYNQ
-
-If you use PYNQ in your research, please cite this GitHub repository by using the metadata given in <a href="https://github.com/Xilinx/PYNQ/blob/master/CITATION.cff" target="_blank">CITATION.cff</a>.
-
-## Licenses
-
-**PYNQ** License: [BSD 3-Clause License](https://github.com/Xilinx/PYNQ/blob/master/LICENSE)
-
-**Xilinx Embedded SW** License: [Multiple License File](https://github.com/Xilinx/embeddedsw/blob/master/license.txt)
-
-**Digilent IP** License: [MIT License](https://github.com/Xilinx/PYNQ/blob/master/THIRD_PARTY_LIC)
-
-## SDBuild Open Source Components
-
-**License and Copyrights Info** [TAR/GZIP](https://download.amd.com/opendownload/pynq/pynq-v4.0-license.tar.gz)
-
-**Open Components Source Code** [TAR/GZIP](https://download.amd.com/opendownload/pynq/pynq-v4.0-open_components.tar.gz)
+BSD 3-Clause, as PYNQ, whose copyright notices it keeps: see [`LICENSE`](LICENSE). AMD's C drivers in
+`crates/urynq/rfdc` and `crates/urynq/hdmi` are under the MIT licence.

@@ -3,9 +3,12 @@ name = "urynq"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.82"
-description = "Runtime overlays for AMD/Xilinx adaptive SoCs, in Rust"
+description = "A port of PYNQ to Rust: runtime overlays and drivers for AMD/Xilinx adaptive SoCs"
 license = "BSD-3-Clause"
 repository = "https://github.com/Giuseppe-La-Capra/URYNQ"
+readme = "README.md"
+keywords = ["pynq", "fpga", "zynq", "rfsoc", "xilinx"]
+categories = ["embedded", "hardware-support"]
 
 [dependencies]
 libc = "0.2"
