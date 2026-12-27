@@ -10,6 +10,7 @@
 //! * [`memory`]: buffers that hardware can read and write.
 //! * [`mmio`]: reading and writing registers and memories.
 //! * [`hwh`]: reading the hardware handoff file (`.hwh`) that describes a design.
+//! * [`drivers`]: drivers for other IP, such as GPIO, I2C and stream switches.
 //!
 //! [`Overlay::load`] loads a design and sets the clocks it needs. [`Overlay::attach`] uses one that is
 //! already loaded.
@@ -40,6 +41,7 @@
 pub mod bitstream;
 mod clocks;
 pub mod dma;
+pub mod drivers;
 mod error;
 pub mod hwh;
 mod load;
