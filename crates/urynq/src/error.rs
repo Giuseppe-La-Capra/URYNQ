@@ -1,4 +1,4 @@
-use std::{fmt, io, path::PathBuf};
+use std::{fmt, io, net::SocketAddr, path::PathBuf};
 
 /// The result of a fallible URYNQ operation.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -87,6 +87,13 @@ pub enum Error {
         /// Why it failed.
         source: io::Error,
     },
+    /// A network server could not be started.
+    Network {
+        /// The address it was to listen on.
+        address: SocketAddr,
+        /// Why it failed.
+        source: io::Error,
+    },
     /// The RF data converter driver reported an error.
     Rfdc {
         /// Path of the converter.
@@ -138,6 +145,7 @@ impl fmt::Display for Error {
                 write!(f, "{path} is {vlnv}, but the driver is for {}", binds.join(", "))
             }
             Error::Allocate { bytes, source } => write!(f, "cannot allocate {bytes} bytes: {source}"),
+            Error::Network { address, source } => write!(f, "cannot listen on {address}: {source}"),
             Error::Rfdc { path, reason } => write!(f, "{path}: {reason}"),
             Error::Dma { path, reason } => write!(f, "{path}: {reason}"),
         }
@@ -150,7 +158,8 @@ impl std::error::Error for Error {
             Error::File { source, .. }
             | Error::Write { source, .. }
             | Error::Map { source, .. }
-            | Error::Allocate { source, .. } => Some(source),
+            | Error::Allocate { source, .. }
+            | Error::Network { source, .. } => Some(source),
             Error::Xml(e) => Some(e),
             _ => None,
         }

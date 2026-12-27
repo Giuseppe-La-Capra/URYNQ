@@ -12,6 +12,8 @@ time spent in Python between two hardware operations matters.
 | AXI DMA in simple mode | done, not yet run on a board |
 | AXI DMA with scatter-gather | planned |
 | AXI GPIO, AXI IIC, AXI4-Stream switch drivers | done, not yet run on a board |
+| LEDs, switches, buttons, RGB LEDs | done, not yet run on a board |
+| Audio drivers (ADAU1761 codec and PDM), 100G CMAC, AXI Debug Bridge with XVC server | done, not yet run on a board |
 | Loading overlays: bitstream, PL clocks, port widths, shutdown managers, device tree | done, not yet run on a board |
 | RF clocks (`xrfclk`) | done, not yet run on a board |
 | RF data converters (`xrfdc`): AMD's C driver, as in PYNQ, with the `rfdc` feature (needs clang) | done, not yet run on a board |
