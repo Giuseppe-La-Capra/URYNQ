@@ -18,6 +18,8 @@ time spent in Python between two hardware operations matters.
 | PS GPIO through sysfs | done, not yet run on a board |
 | Power monitoring (PMBus) | done, not yet run on a board |
 | Interrupts: UIO and AXI interrupt controllers, as PYNQ, blocking instead of asyncio | done, not yet run on a board |
+| MicroBlaze subsystems: loading programs, reset, interrupts, streams (not compiling C, or RPC) | done, not yet run on a board |
+| Pmod and Grove peripheral drivers (`pynq.lib.pmod`) | done, not yet run on a board |
 | Partial reconfiguration | planned |
 
 ## Differences from PYNQ

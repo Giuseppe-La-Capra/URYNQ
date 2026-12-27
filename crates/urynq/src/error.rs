@@ -40,6 +40,8 @@ pub enum Error {
     },
     /// The feature is not available for this design.
     Unsupported(String),
+    /// A peripheral did not answer, or gave a value that makes no sense.
+    Peripheral(String),
     /// An access falls outside the mapped window.
     OutOfBounds {
         /// Offset of the access in bytes.
@@ -115,6 +117,7 @@ impl fmt::Display for Error {
             Error::Hwh(msg) => write!(f, "invalid handoff file: {msg}"),
             Error::NotFound { kind, name } => write!(f, "no {kind} named {name:?}"),
             Error::Unsupported(msg) => write!(f, "not supported: {msg}"),
+            Error::Peripheral(msg) => f.write_str(msg),
             Error::OutOfBounds { offset, len, window } => write!(
                 f,
                 "access of {len} bytes at offset {offset:#x} is outside the {window:#x}-byte window"
