@@ -42,7 +42,7 @@ the handoff-file parser against PYNQ's own on real designs.
 | Interrupts: UIO and AXI interrupt controllers, as PYNQ, blocking instead of asyncio | done, not yet run on a board |
 | MicroBlaze subsystems: loading programs, reset, interrupts, streams (not compiling C, or RPC) | done, not yet run on a board |
 | Pmod and Grove peripheral drivers (`pynq.lib.pmod`) | done, not yet run on a board |
-| Video: VDMA, DVI/HDMI in and out with their clock chips, color conversion, pixel packing, gamma, demosaic, DRM display (not yet: the Xilinx HDMI 2.0 subsystem, MIPI, video processing subsystem) | done, not yet run on a board |
+| Video: VDMA, DVI/HDMI in and out with their clock chips, color conversion, pixel packing, gamma, demosaic, DRM display for DisplayPort, and the Xilinx HDMI 2.0 subsystem of Zynq UltraScale+ (AMD's C drivers, as in PYNQ, with the `hdmi` feature) (not yet: MIPI, video processing subsystem) | done, not yet run on a board |
 | Partial reconfiguration (`Overlay::pr_download`) | done, not yet run on a board |
 
 ## Differences from PYNQ
@@ -99,6 +99,9 @@ needs clang (set `URYNQ_CLANG` to use another than `clang`):
 cargo build --release --target aarch64-unknown-linux-musl --features rfdc
 ```
 
+The Xilinx HDMI 2.0 subsystem is the `hdmi` feature, which builds AMD's C drivers and needs clang in the
+same way. As PYNQ's library, it is made for one hardware configuration, that of the ZCU104 base overlay.
+
 ## Tests
 
 `cargo test` runs everything against simulated registers and files. It also compares the parser with
@@ -110,5 +113,6 @@ interrupt wiring. To compare your own designs, run `tests/pynq_reference.py` on 
 ## Licences
 
 URYNQ is under the BSD 3-Clause licence, as PYNQ. `rfdc/src` is AMD's RFdc driver under the MIT
-licence, and `tests/data/resizer.hwh` is from PYNQ-Metadata under BSD 3-Clause; their licences are next
-to them.
+licence, `hdmi/src` is AMD's HDMI drivers under the MIT licence with PYNQ's `hdmi_functions.c` under
+BSD 3-Clause in `hdmi/pynq`, and `tests/data/resizer.hwh` is from PYNQ-Metadata under BSD 3-Clause;
+their licences are next to them.
