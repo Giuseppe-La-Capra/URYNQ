@@ -7,4 +7,6 @@ pub mod board;
 pub mod cmac;
 pub mod debugbridge;
 pub mod iic;
+pub mod microblaze;
+pub mod pmod;
 pub mod wifi;
