@@ -1,3 +1,6 @@
+resizer.hwh comes from PYNQ-Metadata under the license below. interrupts.hwh was written for URYNQ's
+tests and is under URYNQ's license.
+
 BSD 3-Clause License
 
 Copyright (c) 2022, Xilinx

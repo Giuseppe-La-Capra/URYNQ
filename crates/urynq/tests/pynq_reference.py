@@ -45,6 +45,14 @@ for path in map(pathlib.Path, sys.argv[1:]):
             {"path": m["fullpath"], "interface": m["mem_id"], "base": m["phys_addr"], "size": m["addr_range"]}
             for m in pynq.mem_dict.values()
         ],
+        "interrupt_pins": {
+            name: [pin.get("controller", pin.get("parent", "")), pin["index"], pin.get("raw_irq")]
+            for name, pin in pynq.interrupt_pins.items()
+        },
+        "interrupt_controllers": {
+            name: [c.get("parent", c.get("controller", "")), c["index"], c.get("raw_irq")]
+            for name, c in pynq.interrupt_controllers.items()
+        },
         "clocks": [
             [bool(c["enable"]), c["frequency"], c["divisor0"], c["divisor1"], c["src_sel"]]
             for _, c in sorted(pynq.clock_dict.items())

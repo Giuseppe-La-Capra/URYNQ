@@ -13,6 +13,12 @@ fn resizer() {
     compare(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/resizer.hwh"));
 }
 
+/// A small design written for this test, with interrupts through `xlconcat` and `axi_intc`.
+#[test]
+fn interrupts() {
+    compare(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/interrupts.hwh"));
+}
+
 #[test]
 fn extra_designs() {
     let Some(dir) = env::var_os("URYNQ_TEST_DESIGNS") else { return };
@@ -93,6 +99,16 @@ fn compare(hwh: &Path) {
         );
     }
     assert_eq!(of_kind(SegmentKind::Memory).is_empty(), memories.is_empty());
+
+    let interrupts = design.interrupts().unwrap();
+    let lines = |found: &std::collections::BTreeMap<String, urynq::hwh::InterruptLine>| -> Value {
+        let entry = |l: &urynq::hwh::InterruptLine| {
+            serde_json::json!([l.controller.as_deref().unwrap_or(""), l.index, l.raw_irq])
+        };
+        found.iter().map(|(name, l)| (name.clone(), entry(l))).collect::<serde_json::Map<_, _>>().into()
+    };
+    assert_eq!(lines(&interrupts.pins), pynq["interrupt_pins"]);
+    assert_eq!(lines(&interrupts.controllers), pynq["interrupt_controllers"]);
 
     for (clock, expected) in design.pl_clocks().unwrap().iter().zip(pynq["clocks"].as_array().unwrap()) {
         let ours =

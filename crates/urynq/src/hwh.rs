@@ -42,6 +42,8 @@ pub struct Design {
     modules: Vec<Module>,
     by_path: HashMap<String, usize>,
     processor: Option<usize>,
+    /// The ports of the block design itself.
+    pub external_ports: Vec<Port>,
 }
 
 /// An instance of an IP in a [`Design`].
@@ -57,6 +59,8 @@ pub struct Module {
     pub interfaces: Vec<Interface>,
     /// The clock inputs and outputs of the IP.
     pub clocks: Vec<ClockPort>,
+    /// All signal ports of the IP, clocks included.
+    pub ports: Vec<Port>,
     /// Where the processor can reach this IP: one entry for each address range, so an IP with
     /// several memory-mapped interfaces has several. Empty if the processor cannot reach it.
     pub segments: Vec<Segment>,
@@ -116,6 +120,41 @@ pub struct ClockPort {
     pub net: Option<String>,
     /// Frequency recorded on the port itself. See [`Design::clock_hz`] to look up an input's source.
     pub hz: Option<f64>,
+}
+
+/// A signal port of a [`Module`], or of the design itself.
+#[derive(Clone, Debug)]
+pub struct Port {
+    /// Name of the port.
+    pub name: String,
+    /// Whether the port drives the signal.
+    pub is_output: bool,
+    /// The signal the port is connected to.
+    pub net: Option<String>,
+    /// Number of bits.
+    pub width: u32,
+    /// The ports at the other end of the signal, as the handoff file lists them.
+    pub connections: Vec<Connection>,
+}
+
+/// A port at the other end of a signal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Connection {
+    /// Path of the module, or `None` for a port of the design itself.
+    pub module: Option<String>,
+    /// Name of the port.
+    pub port: String,
+}
+
+/// Where an interrupt signal arrives, as PYNQ's `interrupt_pins` and `interrupt_controllers` say.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InterruptLine {
+    /// Path of the AXI interrupt controller, or `None` for a line straight into the processor.
+    pub controller: Option<String>,
+    /// The input of the controller, or of the group of processor inputs.
+    pub index: u32,
+    /// The interrupt number of the processor, for lines straight into it.
+    pub raw_irq: Option<u32>,
 }
 
 /// A range of addresses at which the processor reaches an IP.
@@ -241,6 +280,40 @@ impl Design {
         }
     }
 
+    /// Every interrupt signal and where it arrives, as PYNQ's `interrupt_pins` and
+    /// `interrupt_controllers`: found by following each bit of the processor's interrupt inputs
+    /// through `xlconcat` and `axi_intc` blocks. Pins are keyed by `module/port`.
+    pub fn interrupts(&self) -> Result<Interrupts> {
+        let mut walker = Walker { design: self, links: HashMap::new(), found: Interrupts::default() };
+        let ports =
+            self.modules.iter().enumerate().flat_map(|(i, m)| m.ports.iter().map(move |p| (Some(i), p)));
+        for (module, port) in ports.chain(self.external_ports.iter().map(|p| (None, p))) {
+            for c in &port.connections {
+                let other = (c.module.as_deref().and_then(|m| self.by_path.get(m).copied()), c.port.as_str());
+                let this = (module, port.name.as_str());
+                walker.links.entry(this).or_default().push(other);
+                walker.links.entry(other).or_default().push(this);
+            }
+        }
+        let Some(ps) = self.processor else { return Ok(walker.found) };
+        let inputs: &[(&str, &[(u32, u32)])] = match self.family()? {
+            Family::Zynq => &[("IRQ_F2P", &[(61, 8), (84, 8)])],
+            Family::ZynqMp => &[("pl_ps_irq0", &[(121, 8)]), ("pl_ps_irq1", &[(136, 8)])],
+        };
+        let mut offset = 0;
+        for (input, groups) in inputs {
+            let raw: Vec<u32> = groups.iter().flat_map(|&(base, n)| base..base + n).collect();
+            if self.modules[ps].ports.iter().any(|p| p.name == *input) {
+                for (bit, &irq) in raw.iter().enumerate() {
+                    let at = Spot { module: Some(ps), port: input, bit: bit as u32 };
+                    walker.walk(at, None, offset + bit as u32, Some(irq), &mut Vec::new())?;
+                }
+            }
+            offset += raw.len() as u32;
+        }
+        Ok(walker.found)
+    }
+
     /// The interfaces on the other side of the bus that `interface` of `module` is connected to.
     ///
     /// This is the direct connection. Register slices and similar IP are not skipped.
@@ -299,6 +372,128 @@ impl Design {
             })
         };
         Ok([clock(0)?, clock(1)?, clock(2)?, clock(3)?])
+    }
+}
+
+/// The interrupt signals of a design: see [`Design::interrupts`].
+#[derive(Clone, Debug, Default)]
+pub struct Interrupts {
+    /// Interrupt signals of IP, by `module/port`.
+    pub pins: BTreeMap<String, InterruptLine>,
+    /// AXI interrupt controllers, by path, and where their own output arrives.
+    pub controllers: BTreeMap<String, InterruptLine>,
+}
+
+type End<'a> = (Option<usize>, &'a str);
+
+/// One bit of a port.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Spot<'a> {
+    module: Option<usize>,
+    port: &'a str,
+    bit: u32,
+}
+
+/// pynqmetadata's `_interrupt_metadata`.
+struct Walker<'a> {
+    design: &'a Design,
+    links: HashMap<End<'a>, Vec<End<'a>>>,
+    found: Interrupts,
+}
+
+impl<'a> Walker<'a> {
+    fn port(&self, module: usize, name: &str) -> Option<&'a Port> {
+        self.design.modules[module].ports.iter().find(|p| p.name == name)
+    }
+
+    fn walk(
+        &mut self,
+        at: Spot<'a>,
+        parent: Option<&str>,
+        index: u32,
+        raw_irq: Option<u32>,
+        visited: &mut Vec<Spot<'a>>,
+    ) -> Result<()> {
+        let width = match at.module {
+            Some(m) => self.port(m, at.port).map_or(1, |p| p.width),
+            None => self.design.external_ports.iter().find(|p| p.name == at.port).map_or(1, |p| p.width),
+        };
+        if at.bit >= width || visited.contains(&at) {
+            return Ok(());
+        }
+        visited.push(at);
+        let result = self.visit(at, width, parent, index, raw_irq, visited);
+        visited.pop();
+        result
+    }
+
+    fn visit(
+        &mut self,
+        at: Spot<'a>,
+        width: u32,
+        parent: Option<&str>,
+        index: u32,
+        raw_irq: Option<u32>,
+        visited: &mut Vec<Spot<'a>>,
+    ) -> Result<()> {
+        let design = self.design;
+        let line = || InterruptLine {
+            controller: parent.map(str::to_owned),
+            index,
+            raw_irq: if parent.is_none() { raw_irq } else { None },
+        };
+        if let Some(m) = at.module.filter(|&m| Some(m) != design.processor) {
+            let module = &design.modules[m];
+            if module.vlnv.name == "xlconcat" && at.port == "dout" {
+                let mut inputs: Vec<(u32, &Port)> = module
+                    .ports
+                    .iter()
+                    .filter_map(|p| Some((p.name.strip_prefix("In")?.parse().ok()?, p)))
+                    .collect();
+                inputs.sort_by_key(|(n, _)| *n);
+                let mut offset = 0;
+                for (_, input) in inputs {
+                    if (offset..offset + input.width).contains(&at.bit) {
+                        let next = Spot { module: Some(m), port: &input.name, bit: at.bit - offset };
+                        return self.walk(next, parent, index, raw_irq, visited);
+                    }
+                    offset += input.width;
+                }
+                return Ok(());
+            }
+            if module.vlnv.name == "axi_intc" && (at.port == "irq" || at.port == "interrupt") {
+                let entry = line();
+                let expand = match self.found.controllers.get(&module.path) {
+                    Some(previous) if *previous != entry => {
+                        return Err(Error::Hwh(format!("conflicting interrupt routes for {}", module.path)))
+                    }
+                    Some(_) => false,
+                    None => true,
+                };
+                self.found.controllers.insert(module.path.clone(), entry);
+                if expand {
+                    let inputs = self.port(m, "intr").map_or(0, |p| p.width);
+                    for child in 0..inputs {
+                        let next = Spot { module: Some(m), port: "intr", bit: child };
+                        self.walk(next, Some(&module.path), child, None, &mut Vec::new())?;
+                    }
+                }
+                return Ok(());
+            }
+            if width == 1 {
+                let path = format!("{}/{}", module.path, at.port);
+                let entry = line();
+                if self.found.pins.get(&path).is_some_and(|previous| *previous != entry) {
+                    return Err(Error::Hwh(format!("conflicting interrupt routes for {path}")));
+                }
+                self.found.pins.insert(path, entry);
+            }
+        }
+        let others = self.links.get(&(at.module, at.port)).cloned().unwrap_or_default();
+        for (module, port) in others {
+            self.walk(Spot { module, port, bit: at.bit }, parent, index, raw_irq, visited)?;
+        }
+        Ok(())
     }
 }
 
@@ -488,6 +683,16 @@ impl FromStr for Design {
             }
         }
 
+        let mut external_ports =
+            child(root, "EXTERNALPORTS").map(read_ports_of).transpose()?.unwrap_or_default();
+        // Connections name modules by instance. Anything else is the design itself.
+        let paths: Vec<String> = modules.iter().map(|m| m.path.clone()).collect();
+        let ports = modules.iter_mut().flat_map(|m| m.ports.iter_mut()).chain(external_ports.iter_mut());
+        for connection in ports.flat_map(|p| p.connections.iter_mut()) {
+            let instance = connection.module.take();
+            connection.module = instance.and_then(|i| by_instance.get(i.as_str())).map(|&i| paths[i].clone());
+        }
+
         Ok(Self {
             name: info.attribute("NAME").unwrap_or_default().to_owned(),
             device: info.attribute("DEVICE").unwrap_or_default().to_owned(),
@@ -495,6 +700,7 @@ impl FromStr for Design {
             modules,
             by_path,
             processor,
+            external_ports,
         })
     }
 }
@@ -526,6 +732,7 @@ fn read_module(node: Node) -> Result<Module> {
         })
         .collect::<Result<_>>()?;
 
+    let ports = read_ports(node)?;
     let clocks = child(node, "PORTS")
         .iter()
         .flat_map(|n| children(*n, "PORT"))
@@ -546,8 +753,41 @@ fn read_module(node: Node) -> Result<Module> {
         parameters: child(node, "PARAMETERS").map(Parameters::read).unwrap_or_default(),
         interfaces,
         clocks,
+        ports,
         segments: Vec::new(),
     })
+}
+
+fn read_ports(node: Node) -> Result<Vec<Port>> {
+    child(node, "PORTS").map(read_ports_of).transpose().map(Option::unwrap_or_default)
+}
+
+fn read_ports_of(ports: Node) -> Result<Vec<Port>> {
+    children(ports, "PORT")
+        .map(|port| {
+            let bit = |name| port.attribute(name).and_then(|v| v.parse::<i64>().ok());
+            let width = match (bit("LEFT"), bit("RIGHT")) {
+                (Some(l), Some(r)) => (l - r).unsigned_abs() as u32 + 1,
+                _ => 1,
+            };
+            let connections = child(port, "CONNECTIONS")
+                .iter()
+                .flat_map(|c| children(*c, "CONNECTION"))
+                .map(|c| {
+                    // Resolved from instance names to paths once all modules are known.
+                    let module = c.attribute("INSTANCE").filter(|i| !i.is_empty()).map(str::to_owned);
+                    Ok(Connection { module, port: attr(c, "PORT")?.to_owned() })
+                })
+                .collect::<Result<_>>()?;
+            Ok(Port {
+                name: attr(port, "NAME")?.to_owned(),
+                is_output: port.attribute("DIR") == Some("O"),
+                net: net(port, "SIGNAME"),
+                width,
+                connections,
+            })
+        })
+        .collect()
 }
 
 /// Reads one `MEMRANGE` of the processor. A NoC can offer it through several interfaces.

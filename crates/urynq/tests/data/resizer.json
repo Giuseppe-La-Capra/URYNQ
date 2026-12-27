@@ -29,6 +29,8 @@
    "IO PLL"
   ]
  ],
+ "interrupt_controllers": {},
+ "interrupt_pins": {},
  "ip": {
   "axi_dma_0": {
    "base": 1077936128,
