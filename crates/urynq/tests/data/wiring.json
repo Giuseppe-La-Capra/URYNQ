@@ -1,0 +1,117 @@
+{
+ "clocks": [
+  [
+   true,
+   99.999,
+   15,
+   1,
+   "IOPLL"
+  ],
+  [
+   false,
+   99.999,
+   15,
+   1,
+   "IOPLL"
+  ],
+  [
+   false,
+   99.999,
+   15,
+   1,
+   "IOPLL"
+  ],
+  [
+   false,
+   99.999,
+   15,
+   1,
+   "IOPLL"
+  ]
+ ],
+ "gpio": {
+  "slice_rst": [
+   3,
+   [
+    "gpio/reset_in",
+    "slice_rst/Dout"
+   ]
+  ]
+ },
+ "interrupt_controllers": {
+  "intc": [
+   "",
+   0,
+   121
+  ]
+ },
+ "interrupt_pins": {
+  "buttons/btn/ip2intc_irpt": [
+   "intc",
+   0,
+   null
+  ],
+  "concat/In0": [
+   "",
+   0,
+   121
+  ],
+  "concat/In1": [
+   "",
+   1,
+   122
+  ],
+  "concat/In2": [
+   "",
+   2,
+   123
+  ],
+  "concat2/In0": [
+   "intc",
+   0,
+   null
+  ],
+  "concat2/In1": [
+   "intc",
+   1,
+   null
+  ],
+  "dma/s2mm_introut": [
+   "",
+   2,
+   123
+  ],
+  "gpio/ip2intc_irpt": [
+   "",
+   1,
+   122
+  ],
+  "sw/ip2intc_irpt": [
+   "intc",
+   1,
+   null
+  ]
+ },
+ "ip": {
+  "gpio": {
+   "base": 2684420096,
+   "interface": "S_AXI",
+   "parameters": {},
+   "registers": {},
+   "size": 65536,
+   "vlnv": "xilinx.com:ip:axi_gpio:2.0"
+  },
+  "intc": {
+   "base": 2684354560,
+   "interface": "s_axi",
+   "parameters": {
+    "C_NUM_INTR_INPUTS": "2"
+   },
+   "registers": {},
+   "size": 65536,
+   "vlnv": "xilinx.com:ip:axi_intc:4.1"
+  }
+ },
+ "memory": [],
+ "processor": "ps"
+}

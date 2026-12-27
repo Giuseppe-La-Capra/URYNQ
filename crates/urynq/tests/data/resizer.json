@@ -1,0 +1,697 @@
+{
+ "clocks": [
+  [
+   true,
+   100.0,
+   4,
+   4,
+   "IO PLL"
+  ],
+  [
+   false,
+   10.0,
+   1,
+   1,
+   "IO PLL"
+  ],
+  [
+   false,
+   10.0,
+   1,
+   1,
+   "IO PLL"
+  ],
+  [
+   false,
+   10.0,
+   1,
+   1,
+   "IO PLL"
+  ]
+ ],
+ "gpio": {},
+ "interrupt_controllers": {},
+ "interrupt_pins": {},
+ "ip": {
+  "axi_dma_0": {
+   "base": 1077936128,
+   "interface": "S_AXI_LITE",
+   "parameters": {
+    "ADDR_WIDTH": "10",
+    "ARUSER_WIDTH": "0",
+    "AWUSER_WIDTH": "0",
+    "BUSER_WIDTH": "0",
+    "CLK_DOMAIN": "resizer_processing_system7_0_0_FCLK_CLK0",
+    "C_BASEADDR": "0x40400000",
+    "C_DLYTMR_RESOLUTION": "125",
+    "C_ENABLE_MULTI_CHANNEL": "0",
+    "C_FAMILY": "zynq",
+    "C_HIGHADDR": "0x4040FFFF",
+    "C_INCLUDE_MM2S": "1",
+    "C_INCLUDE_MM2S_DRE": "0",
+    "C_INCLUDE_MM2S_SF": "1",
+    "C_INCLUDE_S2MM": "1",
+    "C_INCLUDE_S2MM_DRE": "0",
+    "C_INCLUDE_S2MM_SF": "1",
+    "C_INCLUDE_SG": "0",
+    "C_INCREASE_THROUGHPUT": "0",
+    "C_MICRO_DMA": "0",
+    "C_MM2S_BURST_SIZE": "256",
+    "C_M_AXIS_MM2S_CNTRL_TDATA_WIDTH": "32",
+    "C_M_AXIS_MM2S_TDATA_WIDTH": "32",
+    "C_M_AXI_MM2S_ADDR_WIDTH": "32",
+    "C_M_AXI_MM2S_DATA_WIDTH": "32",
+    "C_M_AXI_S2MM_ADDR_WIDTH": "32",
+    "C_M_AXI_S2MM_DATA_WIDTH": "32",
+    "C_M_AXI_SG_ADDR_WIDTH": "32",
+    "C_M_AXI_SG_DATA_WIDTH": "32",
+    "C_NUM_MM2S_CHANNELS": "1",
+    "C_NUM_S2MM_CHANNELS": "1",
+    "C_PRMRY_IS_ACLK_ASYNC": "0",
+    "C_S2MM_BURST_SIZE": "256",
+    "C_SG_INCLUDE_STSCNTRL_STRM": "0",
+    "C_SG_LENGTH_WIDTH": "26",
+    "C_SG_USE_STSAPP_LENGTH": "0",
+    "C_S_AXIS_S2MM_STS_TDATA_WIDTH": "32",
+    "C_S_AXIS_S2MM_TDATA_WIDTH": "32",
+    "C_S_AXI_LITE_ADDR_WIDTH": "10",
+    "C_S_AXI_LITE_DATA_WIDTH": "32",
+    "Component_Name": "resizer_axi_dma_0_0",
+    "DATA_WIDTH": "32",
+    "EDK_IPTYPE": "PERIPHERAL",
+    "FREQ_HZ": "100000000",
+    "HAS_BRESP": "1",
+    "HAS_BURST": "0",
+    "HAS_CACHE": "0",
+    "HAS_LOCK": "0",
+    "HAS_PROT": "0",
+    "HAS_QOS": "0",
+    "HAS_REGION": "0",
+    "HAS_RRESP": "1",
+    "HAS_TKEEP": "1",
+    "HAS_TLAST": "1",
+    "HAS_TREADY": "1",
+    "HAS_TSTRB": "0",
+    "HAS_WSTRB": "0",
+    "ID_WIDTH": "0",
+    "INSERT_VIP": "0",
+    "LAYERED_METADATA": "undef",
+    "MAX_BURST_LENGTH": "1",
+    "NUM_READ_OUTSTANDING": "2",
+    "NUM_READ_THREADS": "1",
+    "NUM_WRITE_OUTSTANDING": "2",
+    "NUM_WRITE_THREADS": "1",
+    "PHASE": "0.000",
+    "PROTOCOL": "AXI4LITE",
+    "READ_WRITE_MODE": "READ_WRITE",
+    "RUSER_BITS_PER_BYTE": "0",
+    "RUSER_WIDTH": "0",
+    "SUPPORTS_NARROW_BURST": "0",
+    "TDATA_NUM_BYTES": "4",
+    "TDEST_WIDTH": "0",
+    "TID_WIDTH": "0",
+    "TUSER_WIDTH": "0",
+    "WUSER_BITS_PER_BYTE": "0",
+    "WUSER_WIDTH": "0",
+    "c_addr_width": "32",
+    "c_dlytmr_resolution": "125",
+    "c_enable_multi_channel": "0",
+    "c_include_mm2s": "1",
+    "c_include_mm2s_dre": "0",
+    "c_include_mm2s_sf": "1",
+    "c_include_s2mm": "1",
+    "c_include_s2mm_dre": "0",
+    "c_include_s2mm_sf": "1",
+    "c_include_sg": "0",
+    "c_increase_throughput": "0",
+    "c_m_axi_mm2s_data_width": "32",
+    "c_m_axi_s2mm_data_width": "32",
+    "c_m_axis_mm2s_tdata_width": "32",
+    "c_micro_dma": "0",
+    "c_mm2s_burst_size": "256",
+    "c_num_mm2s_channels": "1",
+    "c_num_s2mm_channels": "1",
+    "c_prmry_is_aclk_async": "0",
+    "c_s2mm_burst_size": "256",
+    "c_s_axis_s2mm_tdata_width": "32",
+    "c_sg_include_stscntrl_strm": "0",
+    "c_sg_length_width": "26",
+    "c_sg_use_stsapp_length": "0",
+    "c_single_interface": "0"
+   },
+   "registers": {
+    "MM2S_CURDESC": {
+     "fields": {
+      "Current_Descriptor_Pointer": [
+       6,
+       26
+      ]
+     },
+     "offset": 8,
+     "width": 32
+    },
+    "MM2S_CURDESC_MSB": {
+     "fields": {
+      "Current_Descriptor_Pointer": [
+       0,
+       32
+      ]
+     },
+     "offset": 12,
+     "width": 32
+    },
+    "MM2S_DMACR": {
+     "fields": {
+      "Cyclic_BD_Enable": [
+       4,
+       1
+      ],
+      "Dly_IrqEn": [
+       13,
+       1
+      ],
+      "Err_IrqEn": [
+       14,
+       1
+      ],
+      "IOC_IrqEn": [
+       12,
+       1
+      ],
+      "IRQDelay": [
+       24,
+       8
+      ],
+      "IRQThreshold": [
+       16,
+       8
+      ],
+      "Keyhole": [
+       3,
+       1
+      ],
+      "RS": [
+       0,
+       1
+      ],
+      "Reset": [
+       2,
+       1
+      ]
+     },
+     "offset": 0,
+     "width": 32
+    },
+    "MM2S_DMASR": {
+     "fields": {
+      "DMADecErr": [
+       6,
+       1
+      ],
+      "DMAIntErr": [
+       4,
+       1
+      ],
+      "DMASlvErr": [
+       5,
+       1
+      ],
+      "Dly_Irq": [
+       13,
+       1
+      ],
+      "Err_Irq": [
+       14,
+       1
+      ],
+      "Halted": [
+       0,
+       1
+      ],
+      "IOC_Irq": [
+       12,
+       1
+      ],
+      "IRQDelaySts": [
+       24,
+       8
+      ],
+      "IRQThresholdSts": [
+       16,
+       8
+      ],
+      "Idle": [
+       1,
+       1
+      ],
+      "SGDecErr": [
+       10,
+       1
+      ],
+      "SGIncld": [
+       3,
+       1
+      ],
+      "SGIntErr": [
+       8,
+       1
+      ],
+      "SGSlvErr": [
+       9,
+       1
+      ]
+     },
+     "offset": 4,
+     "width": 32
+    },
+    "MM2S_LENGTH": {
+     "fields": {
+      "Length": [
+       0,
+       26
+      ]
+     },
+     "offset": 40,
+     "width": 32
+    },
+    "MM2S_SA": {
+     "fields": {
+      "Source_Address": [
+       0,
+       32
+      ]
+     },
+     "offset": 24,
+     "width": 32
+    },
+    "MM2S_SA_MSB": {
+     "fields": {
+      "Source_Address": [
+       0,
+       32
+      ]
+     },
+     "offset": 28,
+     "width": 32
+    },
+    "MM2S_TAILDESC": {
+     "fields": {
+      "Tail_Descriptor_Pointer": [
+       6,
+       26
+      ]
+     },
+     "offset": 16,
+     "width": 32
+    },
+    "MM2S_TAILDESC_MSB": {
+     "fields": {
+      "Tail_Descriptor_Pointer": [
+       0,
+       32
+      ]
+     },
+     "offset": 20,
+     "width": 32
+    },
+    "S2MM_CURDESC": {
+     "fields": {
+      "Current_Descriptor_Pointer": [
+       6,
+       26
+      ]
+     },
+     "offset": 56,
+     "width": 32
+    },
+    "S2MM_CURDESC_MSB": {
+     "fields": {
+      "Current_Descriptor_Pointer": [
+       0,
+       32
+      ]
+     },
+     "offset": 60,
+     "width": 32
+    },
+    "S2MM_DA": {
+     "fields": {
+      "Destination_Address": [
+       0,
+       32
+      ]
+     },
+     "offset": 72,
+     "width": 32
+    },
+    "S2MM_DA_MSB": {
+     "fields": {
+      "Destination_Address": [
+       0,
+       32
+      ]
+     },
+     "offset": 76,
+     "width": 32
+    },
+    "S2MM_DMACR": {
+     "fields": {
+      "Cyclic_BD_Enable": [
+       4,
+       1
+      ],
+      "Dly_IrqEn": [
+       13,
+       1
+      ],
+      "Err_IrqEn": [
+       14,
+       1
+      ],
+      "IOC_IrqEn": [
+       12,
+       1
+      ],
+      "IRQDelay": [
+       24,
+       8
+      ],
+      "IRQThreshold": [
+       16,
+       8
+      ],
+      "Keyhole": [
+       3,
+       1
+      ],
+      "RS": [
+       0,
+       1
+      ],
+      "Reset": [
+       2,
+       1
+      ]
+     },
+     "offset": 48,
+     "width": 32
+    },
+    "S2MM_DMASR": {
+     "fields": {
+      "DMADecErr": [
+       6,
+       1
+      ],
+      "DMAIntErr": [
+       4,
+       1
+      ],
+      "DMASlvErr": [
+       5,
+       1
+      ],
+      "Dly_Irq": [
+       13,
+       1
+      ],
+      "Err_Irq": [
+       14,
+       1
+      ],
+      "Halted": [
+       0,
+       1
+      ],
+      "IOC_Irq": [
+       12,
+       1
+      ],
+      "IRQDelaySts": [
+       24,
+       8
+      ],
+      "IRQThresholdSts": [
+       16,
+       8
+      ],
+      "Idle": [
+       1,
+       1
+      ],
+      "SGDecErr": [
+       10,
+       1
+      ],
+      "SGIncld": [
+       3,
+       1
+      ],
+      "SGIntErr": [
+       8,
+       1
+      ],
+      "SGSlvErr": [
+       9,
+       1
+      ]
+     },
+     "offset": 52,
+     "width": 32
+    },
+    "S2MM_LENGTH": {
+     "fields": {
+      "Length": [
+       0,
+       26
+      ]
+     },
+     "offset": 88,
+     "width": 32
+    },
+    "S2MM_TAILDESC": {
+     "fields": {
+      "Tail_Descriptor_Pointer": [
+       6,
+       26
+      ]
+     },
+     "offset": 64,
+     "width": 32
+    },
+    "S2MM_TAILDESC_MSB": {
+     "fields": {
+      "Tail_Descriptor_Pointer": [
+       0,
+       32
+      ]
+     },
+     "offset": 68,
+     "width": 32
+    },
+    "SG_CTL": {
+     "fields": {
+      "SG_CACHE": [
+       0,
+       4
+      ],
+      "SG_USER": [
+       8,
+       4
+      ]
+     },
+     "offset": 44,
+     "width": 32
+    }
+   },
+   "size": 65536,
+   "vlnv": "xilinx.com:ip:axi_dma:7.1"
+  },
+  "resize_accel_0": {
+   "base": 1136656384,
+   "interface": "s_axi_AXILiteS",
+   "parameters": {
+    "ADDR_WIDTH": "6",
+    "ARUSER_WIDTH": "0",
+    "AWUSER_WIDTH": "0",
+    "BUSER_WIDTH": "0",
+    "CLK_DOMAIN": "resizer_processing_system7_0_0_FCLK_CLK0",
+    "C_S_AXI_AXILITES_ADDR_WIDTH": "6",
+    "C_S_AXI_AXILITES_BASEADDR": "0x43C00000",
+    "C_S_AXI_AXILITES_DATA_WIDTH": "32",
+    "C_S_AXI_AXILITES_HIGHADDR": "0x43C0FFFF",
+    "Component_Name": "resizer_resize_accel_0_0",
+    "DATA_WIDTH": "32",
+    "EDK_IPTYPE": "PERIPHERAL",
+    "FREQ_HZ": "100000000",
+    "HAS_BRESP": "1",
+    "HAS_BURST": "0",
+    "HAS_CACHE": "0",
+    "HAS_LOCK": "0",
+    "HAS_PROT": "0",
+    "HAS_QOS": "0",
+    "HAS_REGION": "0",
+    "HAS_RRESP": "1",
+    "HAS_TKEEP": "0",
+    "HAS_TLAST": "1",
+    "HAS_TREADY": "1",
+    "HAS_TSTRB": "0",
+    "HAS_WSTRB": "1",
+    "ID_WIDTH": "0",
+    "II": "x",
+    "INSERT_VIP": "0",
+    "LAYERED_METADATA": "undef",
+    "MAX_BURST_LENGTH": "1",
+    "NUM_READ_OUTSTANDING": "2",
+    "NUM_READ_THREADS": "1",
+    "NUM_WRITE_OUTSTANDING": "2",
+    "NUM_WRITE_THREADS": "1",
+    "PHASE": "0.000",
+    "PROTOCOL": "AXI4LITE",
+    "READ_WRITE_MODE": "READ_WRITE",
+    "RUSER_BITS_PER_BYTE": "0",
+    "RUSER_WIDTH": "0",
+    "SUPPORTS_NARROW_BURST": "0",
+    "TDATA_NUM_BYTES": "3",
+    "TDEST_WIDTH": "0",
+    "TID_WIDTH": "0",
+    "TUSER_WIDTH": "0",
+    "WUSER_BITS_PER_BYTE": "0",
+    "WUSER_WIDTH": "0",
+    "clk_period": "10",
+    "combinational": "0",
+    "latency": "undef",
+    "machine": "64"
+   },
+   "registers": {
+    "CTRL": {
+     "fields": {
+      "AP_DONE": [
+       1,
+       1
+      ],
+      "AP_IDLE": [
+       2,
+       1
+      ],
+      "AP_READY": [
+       3,
+       1
+      ],
+      "AP_START": [
+       0,
+       1
+      ],
+      "AUTO_RESTART": [
+       7,
+       1
+      ],
+      "RESERVED_1": [
+       4,
+       3
+      ],
+      "RESERVED_2": [
+       8,
+       24
+      ]
+     },
+     "offset": 0,
+     "width": 32
+    },
+    "GIER": {
+     "fields": {
+      "Enable": [
+       0,
+       1
+      ],
+      "RESERVED": [
+       1,
+       31
+      ]
+     },
+     "offset": 4,
+     "width": 32
+    },
+    "IP_IER": {
+     "fields": {
+      "CHAN0_INT_EN": [
+       0,
+       1
+      ],
+      "CHAN1_INT_EN": [
+       1,
+       1
+      ],
+      "RESERVED": [
+       2,
+       30
+      ]
+     },
+     "offset": 8,
+     "width": 32
+    },
+    "IP_ISR": {
+     "fields": {
+      "CHAN0_INT_ST": [
+       0,
+       1
+      ],
+      "CHAN1_INT_ST": [
+       1,
+       1
+      ],
+      "RESERVED": [
+       2,
+       30
+      ]
+     },
+     "offset": 12,
+     "width": 32
+    },
+    "dst_cols": {
+     "fields": {
+      "dst_cols": [
+       0,
+       32
+      ]
+     },
+     "offset": 40,
+     "width": 32
+    },
+    "dst_rows": {
+     "fields": {
+      "dst_rows": [
+       0,
+       32
+      ]
+     },
+     "offset": 32,
+     "width": 32
+    },
+    "src_cols": {
+     "fields": {
+      "src_cols": [
+       0,
+       32
+      ]
+     },
+     "offset": 24,
+     "width": 32
+    },
+    "src_rows": {
+     "fields": {
+      "src_rows": [
+       0,
+       32
+      ]
+     },
+     "offset": 16,
+     "width": 32
+    }
+   },
+   "size": 65536,
+   "vlnv": "xilinx.com:hls:resize_accel:1.0"
+  }
+ },
+ "memory": [],
+ "processor": "processing_system7_0"
+}
