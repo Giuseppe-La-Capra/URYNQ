@@ -10,6 +10,7 @@
 //! * [`gpio`]: PS GPIO pins through the Linux sysfs interface.
 //! * [`memory`]: buffers that hardware can read and write.
 //! * [`mmio`]: reading and writing registers and memories.
+//! * [`pmbus`]: power, voltage, current and temperature sensors of the board.
 //! * [`hwh`]: reading the hardware handoff file (`.hwh`) that describes a design.
 //!
 //! [`Overlay::load`] loads a design and sets the clocks it needs. [`Overlay::attach`] uses one that is
@@ -48,6 +49,7 @@ mod load;
 pub mod memory;
 pub mod mmio;
 pub mod overlay;
+pub mod pmbus;
 pub mod rfclk;
 #[cfg(feature = "rfdc")]
 pub mod rfdc;
