@@ -2,13 +2,15 @@
 //!
 //! This is a Rust counterpart to PYNQ, for programs that need to react fast. It is made of:
 //!
-//! * [`overlay`]: a design in the programmable logic, and drivers for the IP in it.
+//! * [`overlay`]: loading a design into the programmable logic, and drivers for the IP in it.
+//! * [`bitstream`]: reading bitstream files (`.bit`).
 //! * [`dma`]: the driver for the AXI DMA engine.
 //! * [`memory`]: buffers that hardware can read and write.
 //! * [`mmio`]: reading and writing registers and memories.
 //! * [`hwh`]: reading the hardware handoff file (`.hwh`) that describes a design.
 //!
-//! Loading a design is not possible yet. Load it with PYNQ and use [`Overlay::attach`].
+//! [`Overlay::load`] loads a design and sets the clocks it needs. [`Overlay::attach`] uses one that is
+//! already loaded.
 //!
 //! # Speed
 //!
@@ -33,12 +35,16 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 
+pub mod bitstream;
+mod clocks;
 pub mod dma;
 mod error;
 pub mod hwh;
+mod load;
 pub mod memory;
 pub mod mmio;
 pub mod overlay;
+mod system;
 
 pub use error::{Error, Result};
 pub use hwh::Design;

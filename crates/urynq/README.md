@@ -11,7 +11,7 @@ time spent in Python between two hardware operations matters.
 | Buffers, through the `zocl` kernel driver (XRT is not needed) | done, not yet run on a board |
 | AXI DMA in simple mode | done, not yet run on a board |
 | AXI DMA with scatter-gather | planned |
-| Loading overlays: bitstream, PL clocks, port widths, device tree | planned |
+| Loading overlays: bitstream, PL clocks, port widths, shutdown managers, device tree | done, not yet run on a board |
 | RF data converters and RF clocks (`xrfdc`, `xrfclk`) | planned |
 | Interrupts, GPIO, partial reconfiguration | planned |
 
@@ -21,7 +21,7 @@ time spent in Python between two hardware operations matters.
   FIFOs. `Overlay::find` creates a driver for each IP of a type.
 - A driver gets a separate `Mmio` for each memory-mapped interface of its IP: `ip.mmio("s_axi")`.
 - Versions are kept in full. A driver for `2.0` also covers `2.0.0`, so there is no need to list both.
-- An IP can have one driver at a time.
+- An IP can have one driver at a time, and a design is not replaced while anything still uses it.
 - A DMA transfer owns its buffer until it is finished, and reports errors instead of hanging.
 
 The documentation of the `overlay` module shows how to write a driver: `cargo doc --open`.

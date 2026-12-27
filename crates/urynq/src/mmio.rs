@@ -128,6 +128,11 @@ impl Mmio {
         self.phys
     }
 
+    /// Whether anything else, such as a [`Reg`], uses the same mapping.
+    pub(crate) fn is_shared(&self) -> bool {
+        Arc::strong_count(&self.mapping) > 1
+    }
+
     /// Returns a smaller window, `len` bytes long, starting at `offset`.
     pub fn window(&self, offset: usize, len: usize) -> Result<Self> {
         self.check(offset, len)?;

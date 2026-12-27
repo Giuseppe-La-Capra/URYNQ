@@ -14,6 +14,28 @@ pub enum Error {
         /// Why it could not be read.
         source: io::Error,
     },
+    /// A file, device or kernel setting could not be written.
+    Write {
+        /// The file.
+        path: PathBuf,
+        /// Why it could not be written.
+        source: io::Error,
+    },
+    /// The bitstream file is damaged or of another format.
+    Bitstream(String),
+    /// The design is for another device than the one it should run on.
+    WrongDevice {
+        /// What the design is for.
+        design: String,
+        /// What is there.
+        found: String,
+    },
+    /// Another design has been loaded, so this one is gone.
+    Replaced,
+    /// The kernel did not accept the device tree overlay with this name.
+    DeviceTree(String),
+    /// A clock cannot be read or set.
+    Clock(String),
     /// The handoff file is not well-formed XML.
     Xml(roxmltree::Error),
     /// The handoff file is XML, but not in the expected form.
@@ -87,6 +109,12 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::File { path, source } => write!(f, "cannot read {}: {source}", path.display()),
+            Error::Write { path, source } => write!(f, "cannot write {}: {source}", path.display()),
+            Error::Bitstream(msg) => write!(f, "invalid bitstream file: {msg}"),
+            Error::WrongDevice { design, found } => write!(f, "the design is for {design}, not for {found}"),
+            Error::Replaced => f.write_str("another design has been loaded in place of this one"),
+            Error::DeviceTree(name) => write!(f, "the kernel did not apply the device tree overlay {name:?}"),
+            Error::Clock(msg) => f.write_str(msg),
             Error::Xml(e) => write!(f, "invalid XML in handoff file: {e}"),
             Error::Hwh(msg) => write!(f, "invalid handoff file: {msg}"),
             Error::NotFound { kind, name } => write!(f, "no {kind} named {name:?}"),
@@ -122,9 +150,10 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::File { source, .. } | Error::Map { source, .. } | Error::Allocate { source, .. } => {
-                Some(source)
-            }
+            Error::File { source, .. }
+            | Error::Write { source, .. }
+            | Error::Map { source, .. }
+            | Error::Allocate { source, .. } => Some(source),
             Error::Xml(e) => Some(e),
             _ => None,
         }

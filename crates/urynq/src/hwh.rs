@@ -174,6 +174,15 @@ pub struct RegisterField {
     pub width: u32,
 }
 
+/// A device family that can be loaded at run time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Family {
+    /// Zynq-7000.
+    Zynq,
+    /// Zynq UltraScale+, including the RFSoCs.
+    ZynqMp,
+}
+
 /// A clock from the processing system to the programmable logic.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlClock {
@@ -222,6 +231,16 @@ impl Design {
         self.processor.map(|i| &self.modules[i])
     }
 
+    /// The family of the device, by its processing system.
+    pub(crate) fn family(&self) -> Result<Family> {
+        match self.processor().map(|ps| ps.vlnv.name.as_str()) {
+            Some("processing_system7") => Ok(Family::Zynq),
+            Some("zynq_ultra_ps_e") => Ok(Family::ZynqMp),
+            Some(other) => Err(Error::Unsupported(format!("designs for {other}"))),
+            None => Err(Error::Unsupported("designs without a processor".into())),
+        }
+    }
+
     /// The interfaces on the other side of the bus that `interface` of `module` is connected to.
     ///
     /// This is the direct connection. Register slices and similar IP are not skipped.
@@ -252,14 +271,8 @@ impl Design {
 
     /// The four clocks from the processing system to the programmable logic.
     pub fn pl_clocks(&self) -> Result<[PlClock; 4]> {
-        let ps = self
-            .processor()
-            .ok_or_else(|| Error::Unsupported("PL clocks of a design without a processor".into()))?;
-        let zynq = match ps.vlnv.name.as_str() {
-            "processing_system7" => true,
-            "zynq_ultra_ps_e" => false,
-            other => return Err(Error::Unsupported(format!("PL clocks of {other}"))),
-        };
+        let ps = self.processor().ok_or_else(|| Error::Unsupported("designs without a processor".into()))?;
+        let zynq = self.family()? == Family::Zynq;
         let clock = |i: usize| -> Result<PlClock> {
             let (enable, mhz, divisor, source) = if zynq {
                 (
