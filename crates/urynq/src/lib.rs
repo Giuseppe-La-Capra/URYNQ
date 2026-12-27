@@ -7,6 +7,7 @@
 //! * [`rfclk`]: the clock chips of RFSoC boards.
 //! * `rfdc`: the RF data converters of RFSoCs, with the `rfdc` feature.
 //! * [`dma`]: the driver for the AXI DMA engine.
+//! * [`gpio`]: PS GPIO pins through the Linux sysfs interface.
 //! * [`memory`]: buffers that hardware can read and write.
 //! * [`mmio`]: reading and writing registers and memories.
 //! * [`hwh`]: reading the hardware handoff file (`.hwh`) that describes a design.
@@ -41,6 +42,7 @@ pub mod bitstream;
 mod clocks;
 pub mod dma;
 mod error;
+pub mod gpio;
 pub mod hwh;
 mod load;
 pub mod memory;
