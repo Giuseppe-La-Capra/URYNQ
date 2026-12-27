@@ -88,6 +88,45 @@ impl Clocks {
         Ok(mhz)
     }
 
+    /// The frequency of the processor cores, as PYNQ's `get_cpu_mhz`.
+    pub(crate) fn cpu(&self) -> Result<f64> {
+        let (control, pll) = match (self.family, &self.full) {
+            (Family::ZynqMp, Some(full)) => {
+                let control = full.read(0x60)?;
+                let pll = match bits(control, 0, 3) {
+                    0 => 0x20,
+                    2 => 0x2C,
+                    3 => 0x38,
+                    _ => return Err(Error::Clock("the processor runs from an unknown source".into())),
+                };
+                (control, full.read(pll)?)
+            }
+            _ => {
+                let control = self.low.read(0x120)?;
+                let pll = match bits(control, 4, 2) {
+                    2 => 0x104,
+                    3 => 0x108,
+                    _ => 0x100,
+                };
+                (control, self.low.read(pll)?)
+            }
+        };
+        let divisor = bits(control, 8, 6);
+        if divisor == 0 {
+            return Err(Error::Clock("the processor clock is divided by zero".into()));
+        }
+        let mhz = match self.family {
+            Family::ZynqMp => {
+                if bits(pll, 20, 3) != 0 {
+                    return Err(Error::Clock("the processor PLL does not run from the oscillator".into()));
+                }
+                self.reference_mhz * f64::from(bits(pll, 8, 7)) / f64::from(1 + bits(pll, 16, 1))
+            }
+            Family::Zynq => self.reference_mhz * f64::from(bits(pll, 12, 7)),
+        };
+        Ok(mhz / f64::from(divisor))
+    }
+
     /// Positions of the two dividers.
     fn divisor_offsets(&self) -> [u32; 2] {
         match self.family {
@@ -180,5 +219,9 @@ mod tests {
         assert_eq!(bits(control, 24, 1), 1);
         assert_eq!(bits(control, 8, 6) * bits(control, 16, 6), 15);
         assert!(clocks.set(4, 100.0).is_err());
+        // APLL multiplied by 72, divided by 2 for the cores.
+        system.registers(ZYNQMP_CRF_APB + 0x20, 4).unwrap().write(0, 72 << 8).unwrap();
+        system.registers(ZYNQMP_CRF_APB + 0x60, 4).unwrap().write(0, 2 << 8).unwrap();
+        assert!((clocks.cpu().unwrap() - 33.333 * 36.0).abs() < 1e-9);
     }
 }

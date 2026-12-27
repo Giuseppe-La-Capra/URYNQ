@@ -72,6 +72,15 @@ pub trait Driver: Sized {
     fn new(ip: Ip) -> Result<Self>;
 }
 
+/// Controls a hierarchy of IP, as PYNQ's subclasses of `DefaultHierarchy`.
+pub trait Hierarchy: Sized {
+    /// Whether the hierarchy at `path` is one this driver is for: PYNQ's `checkhierarchy`.
+    fn check(design: &Design, path: &str) -> bool;
+
+    /// Takes control of the hierarchy, usually by creating drivers for the IP in it.
+    fn new(overlay: &Overlay, path: &str) -> Result<Self>;
+}
+
 /// A design that is in the programmable logic. Cloning is cheap.
 #[derive(Clone, Debug)]
 pub struct Overlay(Arc<Shared>);
@@ -204,6 +213,43 @@ impl Overlay {
     /// to exceed what the design was built for.
     pub fn set_pl_clock_mhz(&self, index: usize, mhz: f64) -> Result<f64> {
         self.with_clocks(|clocks| clocks.set(index, mhz))
+    }
+
+    /// The frequency of the processor cores in MHz, as PYNQ's `Clocks.cpu_mhz`.
+    pub fn cpu_mhz(&self) -> Result<f64> {
+        self.with_clocks(|clocks| clocks.cpu())
+    }
+
+    /// Creates a driver for the hierarchy at `path`, such as `video/hdmi_in`, as PYNQ binds hierarchy
+    /// drivers. Fails if [`Hierarchy::check`] says the hierarchy is not one for `H`.
+    pub fn hierarchy<H: Hierarchy>(&self, path: &str) -> Result<H> {
+        let path = path.trim_matches('/');
+        if !self.hierarchies().iter().any(|h| h == path) {
+            return Err(Error::NotFound { kind: "hierarchy", name: path.to_owned() });
+        }
+        if !H::check(self.design(), path) {
+            return Err(Error::Unsupported(format!("the driver is not for the hierarchy {path}")));
+        }
+        H::new(self, path)
+    }
+
+    /// Creates a driver for every hierarchy that `H` is for, and returns them with their paths.
+    pub fn find_hierarchies<H: Hierarchy>(&self) -> Result<Vec<(String, H)>> {
+        let found = self.hierarchies().into_iter().filter(|h| H::check(self.design(), h));
+        found.map(|h| Ok((h.clone(), H::new(self, &h)?))).collect()
+    }
+
+    /// The paths of all hierarchies in the design: every path that some IP is inside of.
+    pub fn hierarchies(&self) -> Vec<String> {
+        let mut found: Vec<String> = self
+            .design()
+            .modules()
+            .iter()
+            .flat_map(|m| m.path.match_indices('/').map(|(i, _)| m.path[..i].to_owned()).collect::<Vec<_>>())
+            .collect();
+        found.sort();
+        found.dedup();
+        found
     }
 
     fn with_clocks<T>(&self, f: impl FnOnce(&Clocks) -> Result<T>) -> Result<T> {
@@ -409,6 +455,27 @@ mod tests {
         assert!(overlay.find::<Generator>().is_err());
         drop(gen);
         overlay.ip::<Generator>("rf/gen").unwrap();
+    }
+
+    struct Radio(Generator);
+    impl Hierarchy for Radio {
+        fn check(design: &Design, path: &str) -> bool {
+            design.module(&format!("{path}/gen")).is_ok()
+        }
+        fn new(overlay: &Overlay, path: &str) -> Result<Self> {
+            Ok(Self(overlay.ip(&format!("{path}/gen"))?))
+        }
+    }
+
+    #[test]
+    fn hierarchy_drivers() {
+        let overlay = overlay();
+        assert_eq!(overlay.hierarchies(), ["rf"]);
+        let radio: Radio = overlay.hierarchy("rf").unwrap();
+        assert_eq!(radio.0.lite.len(), 0x1000);
+        drop(radio);
+        assert_eq!(overlay.find_hierarchies::<Radio>().unwrap().len(), 1);
+        assert!(overlay.hierarchy::<Radio>("clocks").is_err());
     }
 
     #[test]

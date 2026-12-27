@@ -64,4 +64,4 @@ pub use hwh::Design;
 pub use interrupt::Interrupt;
 pub use memory::{Buffer, Memory};
 pub use mmio::{Field, Mmio, Reg};
-pub use overlay::{Driver, Ip, Overlay};
+pub use overlay::{Driver, Hierarchy, Ip, Overlay};
