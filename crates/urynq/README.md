@@ -17,7 +17,8 @@ time spent in Python between two hardware operations matters.
 | RF data converters (`xrfdc`): AMD's C driver, as in PYNQ, with the `rfdc` feature (needs clang) | done, not yet run on a board |
 | PS GPIO through sysfs | done, not yet run on a board |
 | Power monitoring (PMBus) | done, not yet run on a board |
-| Interrupts, partial reconfiguration | planned |
+| Interrupts: UIO and AXI interrupt controllers, as PYNQ, blocking instead of asyncio | done, not yet run on a board |
+| Partial reconfiguration | planned |
 
 ## Differences from PYNQ
 

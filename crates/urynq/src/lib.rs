@@ -11,6 +11,7 @@
 //! * [`memory`]: buffers that hardware can read and write.
 //! * [`mmio`]: reading and writing registers and memories.
 //! * [`pmbus`]: power, voltage, current and temperature sensors of the board.
+//! * [`interrupt`]: waiting for interrupts from the programmable logic.
 //! * [`hwh`]: reading the hardware handoff file (`.hwh`) that describes a design.
 //! * [`drivers`]: drivers for other IP, such as GPIO, I2C and stream switches.
 //!
@@ -47,6 +48,7 @@ pub mod drivers;
 mod error;
 pub mod gpio;
 pub mod hwh;
+pub mod interrupt;
 mod load;
 pub mod memory;
 pub mod mmio;
@@ -59,6 +61,7 @@ mod system;
 
 pub use error::{Error, Result};
 pub use hwh::Design;
+pub use interrupt::Interrupt;
 pub use memory::{Buffer, Memory};
 pub use mmio::{Field, Mmio, Reg};
 pub use overlay::{Driver, Ip, Overlay};

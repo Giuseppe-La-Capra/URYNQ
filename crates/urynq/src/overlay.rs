@@ -53,6 +53,7 @@ use std::{
 use crate::{
     clocks::Clocks,
     hwh::{Module, Segment},
+    interrupt::{self, Interrupt},
     load,
     system::System,
     Design, Error, Mmio, Result,
@@ -80,6 +81,7 @@ struct Shared {
     design: Design,
     simulated: bool,
     state: Mutex<State>,
+    interrupts: interrupt::Shared,
 }
 
 #[derive(Debug, Default)]
@@ -137,7 +139,7 @@ impl Overlay {
     }
 
     fn new(design: Design, simulated: bool) -> Self {
-        Self(Arc::new(Shared { design, simulated, state: Mutex::default() }))
+        Self(Arc::new(Shared { design, simulated, state: Mutex::default(), interrupts: Default::default() }))
     }
 
     /// The description of the design.
@@ -163,6 +165,19 @@ impl Overlay {
             return Err(Error::Unsupported("PL clocks of a simulated overlay".into()));
         }
         f(&Clocks::new(&System::real(), self.design())?)
+    }
+
+    /// The interrupt signal at `pin`, such as `buttons/gpio/ip2intc_irpt`.
+    pub fn interrupt(&self, pin: &str) -> Result<Interrupt> {
+        Interrupt::new(self, pin)
+    }
+
+    pub(crate) fn interrupts(&self) -> &interrupt::Shared {
+        &self.0.interrupts
+    }
+
+    pub(crate) fn is_simulated(&self) -> bool {
+        self.0.simulated
     }
 
     /// Creates a driver for the IP at `path`, such as `radio/axi_dma_0`.
@@ -246,11 +261,23 @@ impl Ip {
     }
 
     fn map(&self, segment: &Segment) -> Result<Mmio> {
-        let mut state = self.overlay.0.state();
+        self.overlay.map(segment)
+    }
+
+    /// The interrupt signal `pin` of this IP, such as `ip2intc_irpt`.
+    pub fn interrupt(&self, pin: &str) -> Result<Interrupt> {
+        Interrupt::new(&self.overlay, &format!("{}/{pin}", self.module().path))
+    }
+}
+
+impl Overlay {
+    /// Maps an address range of the design once, and shares it afterwards.
+    pub(crate) fn map(&self, segment: &Segment) -> Result<Mmio> {
+        let mut state = self.0.state();
         if let Some(window) = state.windows.get(&(segment.base, segment.size)) {
             return Ok(window.clone());
         }
-        let window = if self.overlay.0.simulated {
+        let window = if self.0.simulated {
             Mmio::simulated(segment.base, segment.len()?)?
         } else {
             // SAFETY: the caller of `Overlay::attach` promised that this design is loaded, and the
