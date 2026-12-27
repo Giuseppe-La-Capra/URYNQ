@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::{hwh::Family, Error, Mmio, Result};
+use crate::{Error, Mmio, Result};
 
 type Registers = dyn Fn(u64, usize) -> Result<Mmio>;
 
@@ -60,39 +60,6 @@ impl System {
             _ => Ok(()),
         }
     }
-
-    /// Fails if this computer is known to be of another family.
-    pub(crate) fn check_family(&self, family: Family) -> Result<()> {
-        let Ok(compatible) = self.read("proc/device-tree/compatible") else { return Ok(()) };
-        let compatible = String::from_utf8_lossy(&compatible);
-        let is = |name: &str| compatible.split('\0').any(|c| c == name);
-        let right = match family {
-            Family::Zynq => is("xlnx,zynq-7000"),
-            Family::ZynqMp => is("xlnx,zynqmp"),
-        };
-        if right {
-            return Ok(());
-        }
-        Err(Error::WrongDevice {
-            design: match family {
-                Family::Zynq => "Zynq-7000".into(),
-                Family::ZynqMp => "Zynq UltraScale+".into(),
-            },
-            found: compatible.trim_end_matches('\0').replace('\0', ", "),
-        })
-    }
-
-    /// The frequency of the oscillator of the processing system, if the device tree has it.
-    pub(crate) fn reference_hz(&self, family: Family, property: &str) -> Option<u32> {
-        let nodes: &[&str] = match family {
-            Family::Zynq => &["axi/slcr@f8000000/clkc@100", "amba/slcr@f8000000/clkc@100"],
-            Family::ZynqMp => &["pss_ref_clk", "pss-ref-clk"],
-        };
-        nodes.iter().find_map(|node| {
-            let value = self.read(&format!("proc/device-tree/{node}/{property}")).ok()?;
-            Some(u32::from_be_bytes(value.try_into().ok()?)).filter(|hz| *hz > 0)
-        })
-    }
 }
 
 #[cfg(test)]
@@ -105,13 +72,9 @@ pub(crate) mod tests {
     pub(crate) fn simulated(name: &str) -> System {
         let root = std::env::temp_dir().join(format!("urynq-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        for dir in [
-            "lib/firmware",
-            "proc/device-tree/pss_ref_clk",
-            "run",
-            "sys/class/fpga_manager/fpga0",
-            "sys/kernel/config/device-tree/overlays",
-        ] {
+        for dir in
+            ["lib/firmware", "run", "sys/class/fpga_manager/fpga0", "sys/kernel/config/device-tree/overlays"]
+        {
             fs::create_dir_all(root.join(dir)).unwrap();
         }
         let pages: RefCell<BTreeMap<u64, Mmio>> = RefCell::default();
@@ -148,15 +111,5 @@ pub(crate) mod tests {
                 let _ = fs::remove_dir_all(&self.root);
             }
         }
-    }
-
-    #[test]
-    fn families() {
-        let system = simulated("families");
-        system.check_family(Family::Zynq).unwrap();
-        system.write("proc/device-tree/compatible", "xlnx,zynqmp-zcu216\0xlnx,zynqmp\0").unwrap();
-        system.check_family(Family::ZynqMp).unwrap();
-        let error = system.check_family(Family::Zynq).unwrap_err().to_string();
-        assert_eq!(error, "the design is for Zynq-7000, not for xlnx,zynqmp-zcu216, xlnx,zynqmp");
     }
 }

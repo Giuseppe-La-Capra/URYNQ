@@ -14,7 +14,7 @@ const ZYNQMP_CRF_APB: u64 = 0xFD1A_0000;
 /// The registers that control the clocks.
 pub(crate) struct Clocks {
     family: Family,
-    /// Frequency of the oscillator on the board.
+    /// Frequency of the oscillator of the processing system.
     reference_mhz: f64,
     /// `SLCR` or `CRL_APB`.
     low: Mmio,
@@ -29,15 +29,10 @@ fn bits(word: u32, offset: u32, width: u32) -> u32 {
 impl Clocks {
     pub(crate) fn new(system: &System, design: &Design) -> Result<Self> {
         let family = design.family()?;
-        let parameters = &design.processor().expect("a family implies a processor").parameters;
-        let (name, node) = match family {
-            Family::Zynq => ("PCW_CRYSTAL_PERIPHERAL_FREQMHZ", "ps-clk-frequency"),
-            Family::ZynqMp => ("PSU__PSS_REF_CLK__FREQMHZ", "clock-frequency"),
-        };
-        // The running system knows its own oscillator. The design may have been made for another board.
-        let reference_mhz = match system.reference_hz(family, node) {
-            Some(hz) => f64::from(hz) / 1e6,
-            None => parameters.parse(name)?,
+        // As in PYNQ.
+        let reference_mhz = match family {
+            Family::Zynq => 50.0,
+            Family::ZynqMp => 33.333,
         };
         let (low, full) = match family {
             Family::Zynq => (system.registers(ZYNQ_SLCR, 0x200)?, None),
@@ -185,10 +180,5 @@ mod tests {
         assert_eq!(bits(control, 24, 1), 1);
         assert_eq!(bits(control, 8, 6) * bits(control, 16, 6), 15);
         assert!(clocks.set(4, 100.0).is_err());
-
-        // The oscillator in the device tree wins over the one in the design.
-        system.write("proc/device-tree/pss_ref_clk/clock-frequency", 50_000_000u32.to_be_bytes()).unwrap();
-        let clocks = Clocks::new(&system, &design()).unwrap();
-        assert!((clocks.get(1).unwrap() - 150.0).abs() < 1e-9);
     }
 }

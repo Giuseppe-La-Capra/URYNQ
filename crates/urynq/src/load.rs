@@ -1,11 +1,6 @@
 //! Loading a design. The steps and their register addresses are those of PYNQ.
 
-use std::{
-    fs::File,
-    io::Read,
-    path::Path,
-    time::{Duration, Instant},
-};
+use std::{fs::File, io::Read, path::Path};
 
 use crate::{
     bitstream::Bitstream,
@@ -15,14 +10,16 @@ use crate::{
     Design, Error, Result,
 };
 
-/// What this crate loaded last, for the next process that loads something. Cleared at boot.
+/// The shutdown managers of what this crate loaded last, for the next process. Cleared at boot.
 const RECORD: &str = "run/urynq-loaded";
 const FPGA_MANAGER: &str = "sys/class/fpga_manager/fpga0";
 const DEVICE_TREES: &str = "sys/kernel/config/device-tree/overlays";
 
 const SHUTDOWN_MANAGERS: [&str; 2] =
     ["xilinx.com:ip:pr_axi_shutdown_manager", "xilinx.com:ip:dfx_axi_shutdown_manager"];
-const SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(100);
+/// How often PYNQ reads a shutdown manager before giving up.
+const SHUTDOWN_TRIES: u32 = 16000;
+const DEFAULT_PL_CLOCK_MHZ: f64 = 100.0;
 
 /// The files of a design.
 pub(crate) struct Files {
@@ -49,70 +46,39 @@ impl Files {
     }
 }
 
-/// A design that has been checked and is ready to be loaded.
-pub(crate) struct Prepared {
-    files: Files,
-    family: Family,
-    firmware: String,
-    widths: Vec<PortWidth>,
-}
+/// Loads a full bitstream as PYNQ's `Overlay.download` does, and returns its design.
+pub(crate) fn download(system: &System, files: Files) -> Result<Design> {
+    let Files { name, bitstream, design, device_tree } = files;
+    let family = design.family()?;
 
-/// Does everything that does not affect the programmable logic.
-pub(crate) fn prepare(system: &System, files: Files) -> Result<Prepared> {
-    let family = files.design.family()?;
-    system.check_family(family)?;
-    if !files.bitstream.is_for(&files.design.device) {
-        return Err(Error::WrongDevice {
-            design: files.bitstream.part.clone(),
-            found: format!("{}, which the handoff file is for", files.design.device),
-        });
-    }
-    files.design.pl_clocks()?;
-    let widths = if family == Family::ZynqMp { port_widths(&files.design)? } else { Vec::new() };
-    let firmware = format!("{}.bin", files.name);
-    system.write(&format!("lib/firmware/{firmware}"), files.bitstream.to_firmware())?;
-    Ok(Prepared { files, family, firmware, widths })
-}
-
-/// Replaces the design in the programmable logic.
-pub(crate) fn run(system: &System, prepared: Prepared) -> Result<Design> {
-    let Prepared { files, family, firmware, widths } = prepared;
-    let design = files.design;
-
-    // Drivers in the kernel must let go of the hardware before it disappears.
-    let previous = Record::read(system);
-    for name in &previous.device_trees {
-        system.remove_dir(&format!("{DEVICE_TREES}/{name}"))?;
-    }
-    // Before touching the clocks: without its clock, a shutdown manager does not answer.
-    for &address in &previous.shutdown_managers {
-        shut_down(system, address)?;
-    }
-    Record::default().write(system)?;
-
+    // `_prepare_download`: every PL clock, at 100 MHz if the design does not use it.
     let clocks = Clocks::new(system, &design)?;
-    for (i, clock) in design.pl_clocks()?.iter().enumerate().filter(|(_, clock)| clock.enabled) {
-        let mhz = clock.mhz.ok_or_else(|| Error::Hwh(format!("PL clock {i} has no frequency")))?;
+    for (i, clock) in design.pl_clocks()?.iter().enumerate() {
+        let mhz = match (clock.enabled, clock.mhz) {
+            (true, Some(mhz)) => mhz,
+            (true, None) => return Err(Error::Hwh(format!("PL clock {i} has no frequency"))),
+            (false, _) => DEFAULT_PL_CLOCK_MHZ,
+        };
         clocks.set(i, mhz)?;
     }
 
+    // `download`.
+    let firmware = format!("{name}.bin");
+    system.write(&format!("lib/firmware/{firmware}"), bitstream.to_firmware())?;
+    for address in read_record(system) {
+        shut_down(system, address)?;
+    }
+    write_record(system, &design)?;
     system.write(&format!("{FPGA_MANAGER}/flags"), "0")?;
     system.write(&format!("{FPGA_MANAGER}/firmware"), &firmware)?;
-    log::info!("loaded {} for {:?}", files.name, family);
-    for port in widths {
-        port.apply(system)?;
+    if family == Family::ZynqMp {
+        for port in port_widths(&design)? {
+            port.apply(system)?;
+        }
     }
 
-    let mut record = Record {
-        shutdown_managers: design.modules().iter().filter_map(shutdown_manager).collect(),
-        device_trees: Vec::new(),
-    };
-    if files.device_tree.is_some() {
-        record.device_trees.push(files.name.clone());
-    }
-    record.write(system)?;
-    if let Some(data) = files.device_tree {
-        insert_device_tree(system, &files.name, &data)?;
+    if let Some(data) = device_tree {
+        insert_device_tree(system, &name, &data)?;
     }
     Ok(design)
 }
@@ -130,13 +96,11 @@ fn shutdown_manager(module: &Module) -> Option<u64> {
 fn shut_down(system: &System, address: u64) -> Result<()> {
     let control = system.registers(address, 4)?.reg(0)?;
     control.write(1);
-    let start = Instant::now();
-    while control.read() != 0xF {
-        if start.elapsed() > SHUTDOWN_TIMEOUT {
-            log::warn!("the shutdown manager at {address:#x} did not finish");
-            break;
-        }
-        std::hint::spin_loop();
+    if !(0..SHUTDOWN_TRIES).any(|_| control.read() == 0xF) {
+        log::warn!(
+            "timeout for the shutdown manager at {address:#x}; the loaded bitstream and its metadata \
+             probably do not match"
+        );
     }
     Ok(())
 }
@@ -216,37 +180,16 @@ fn insert_device_tree(system: &System, name: &str, data: &[u8]) -> Result<()> {
     }
 }
 
-/// What has to be undone before the next design is loaded.
-#[derive(Debug, Default, PartialEq)]
-struct Record {
-    shutdown_managers: Vec<u64>,
-    device_trees: Vec<String>,
+/// The shutdown managers of the design this crate loaded last, as in PYNQ's global state file.
+fn read_record(system: &System) -> Vec<u64> {
+    let text = system.read(RECORD).unwrap_or_default();
+    String::from_utf8_lossy(&text).lines().filter_map(|line| line.parse().ok()).collect()
 }
 
-impl Record {
-    fn read(system: &System) -> Self {
-        let mut record = Self::default();
-        let text = system.read(RECORD).unwrap_or_default();
-        for line in String::from_utf8_lossy(&text).lines() {
-            match line.split_once(' ') {
-                Some(("shutdown", address)) => record.shutdown_managers.extend(address.parse::<u64>()),
-                Some(("device-tree", name)) => record.device_trees.push(name.to_owned()),
-                _ => {}
-            }
-        }
-        record
-    }
-
-    fn write(&self, system: &System) -> Result<()> {
-        let mut text = String::new();
-        for address in &self.shutdown_managers {
-            text += &format!("shutdown {address}\n");
-        }
-        for name in &self.device_trees {
-            text += &format!("device-tree {name}\n");
-        }
-        system.write(RECORD, text)
-    }
+fn write_record(system: &System, design: &Design) -> Result<()> {
+    let addresses: String =
+        design.modules().iter().filter_map(shutdown_manager).map(|a| format!("{a}\n")).collect();
+    system.write(RECORD, addresses)
 }
 
 #[cfg(test)]
@@ -289,24 +232,19 @@ pub(crate) mod tests {
         }
     }
 
-    fn load(system: &System, files: Files) -> Result<Design> {
-        run(system, prepare(system, files)?)
-    }
-
     #[test]
     fn all_steps() {
         let system = simulated("load");
         let register = |address| system.registers(address, 4).unwrap().reg(0).unwrap();
         register(0xFF5E_0020).write(90 << 8 | 1 << 16);
         register(0xFD61_5000).write(0xFFFF_FFFF);
-        load(&system, files("first", Some(b"tree"))).unwrap();
+        download(&system, files("first", Some(b"tree"))).unwrap();
 
         assert_eq!(system.read("lib/firmware/first.bin").unwrap(), [4, 3, 2, 1]);
         assert_eq!(system.read("sys/class/fpga_manager/fpga0/firmware").unwrap(), b"first.bin");
         assert_eq!(system.read("sys/class/fpga_manager/fpga0/flags").unwrap(), b"0");
-        // Only the clock that the design uses is on.
-        assert_ne!(register(0xFF5E_00C4).read(), 0);
-        assert_eq!(register(0xFF5E_00C0).read(), 0);
+        // Every clock runs; the unused ones at 100 MHz.
+        assert!(register(0xFF5E_00C0).read() & 1 << 24 != 0);
         assert_eq!(register(0xFD61_5000).read(), 0xFFFF_FBFF);
         assert_eq!((register(0xFF9B_0000).read(), register(0xFF9B_0014).read()), (2, 2));
         let tree = "sys/kernel/config/device-tree/overlays/first";
@@ -314,24 +252,8 @@ pub(crate) mod tests {
         // Nothing was loaded before, so there was nothing to shut down.
         assert_eq!(register(0xA000_1000).read(), 0);
 
-        // The next design undoes what the first one left.
-        load(&system, files("second", None)).unwrap();
+        download(&system, files("second", None)).unwrap();
         assert_eq!(register(0xA000_1000).read(), 1);
-        assert!(!system.path(tree).exists());
-        assert_eq!(Record::read(&system).device_trees, [""; 0]);
-        assert_eq!(Record::read(&system).shutdown_managers, [0xA000_1000]);
-    }
-
-    #[test]
-    fn mismatches_are_found_before_anything_changes() {
-        let system = simulated("mismatch");
-        let mut other_part = files("other", None);
-        other_part.bitstream.part = "xczu48dr-ffvg1517-2-e".into();
-        assert!(matches!(load(&system, other_part), Err(Error::WrongDevice { .. })));
-        system.write("proc/device-tree/compatible", "xlnx,zynq-7000\0").unwrap();
-        assert!(matches!(load(&system, files("other", None)), Err(Error::WrongDevice { .. })));
-        assert!(!system.path("sys/class/fpga_manager/fpga0/firmware").exists());
-        assert!(!system.path("lib/firmware/other.bin").exists());
     }
 
     #[test]

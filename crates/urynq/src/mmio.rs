@@ -128,11 +128,6 @@ impl Mmio {
         self.phys
     }
 
-    /// Whether anything else, such as a [`Reg`], uses the same mapping.
-    pub(crate) fn is_shared(&self) -> bool {
-        Arc::strong_count(&self.mapping) > 1
-    }
-
     /// Returns a smaller window, `len` bytes long, starting at `offset`.
     pub fn window(&self, offset: usize, len: usize) -> Result<Self> {
         self.check(offset, len)?;
@@ -232,6 +227,12 @@ unsafe impl Send for Reg {}
 unsafe impl Sync for Reg {}
 
 impl Reg {
+    /// The address of the register in this process, for code in other languages.
+    #[cfg(feature = "rfdc")]
+    pub(crate) fn as_ptr(&self) -> *mut u32 {
+        self.ptr
+    }
+
     /// Reads the register.
     #[inline(always)]
     pub fn read(&self) -> u32 {

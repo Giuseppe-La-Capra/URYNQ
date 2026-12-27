@@ -13,7 +13,7 @@ time spent in Python between two hardware operations matters.
 | AXI DMA with scatter-gather | planned |
 | Loading overlays: bitstream, PL clocks, port widths, shutdown managers, device tree | done, not yet run on a board |
 | RF clocks (`xrfclk`) | done, not yet run on a board |
-| RF data converters (`xrfdc`) | planned |
+| RF data converters (`xrfdc`): AMD's C driver, as in PYNQ, with the `rfdc` feature (needs clang) | done, not yet run on a board |
 | Interrupts, GPIO, partial reconfiguration | planned |
 
 ## Differences from PYNQ
@@ -22,7 +22,7 @@ time spent in Python between two hardware operations matters.
   FIFOs. `Overlay::find` creates a driver for each IP of a type.
 - A driver gets a separate `Mmio` for each memory-mapped interface of its IP: `ip.mmio("s_axi")`.
 - Versions are kept in full. A driver for `2.0` also covers `2.0.0`, so there is no need to list both.
-- An IP can have one driver at a time, and a design is not replaced while anything still uses it.
+- An IP can have one driver at a time.
 - A DMA transfer owns its buffer until it is finished, and reports errors instead of hanging.
 
 The documentation of the `overlay` module shows how to write a driver: `cargo doc --open`.

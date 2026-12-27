@@ -37,7 +37,7 @@
 //! }
 //!
 //! # fn example() -> Result<()> {
-//! // SAFETY: design.hwh was exported together with design.bit, and nothing else uses the logic.
+//! // SAFETY: design.hwh describes design.bit, and nothing else uses the programmable logic.
 //! let overlay = unsafe { Overlay::load("design.bit")? };
 //! let generator: Generator = overlay.ip("generator_0")?;
 //! let fifos: Vec<(String, Fifo)> = overlay.find()?;
@@ -47,7 +47,7 @@
 use std::{
     collections::{HashMap, HashSet},
     path::Path,
-    sync::{Arc, Mutex, MutexGuard, PoisonError, Weak},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
 use crate::{
@@ -57,11 +57,6 @@ use crate::{
     system::System,
     Design, Error, Mmio, Result,
 };
-
-/// The overlays of this process that refer to hardware.
-///
-/// Locked while a design is being loaded, and before any [`Shared::state`].
-static ACTIVE: Mutex<Vec<Weak<Shared>>> = Mutex::new(Vec::new());
 
 /// Controls one type of IP.
 pub trait Driver: Sized {
@@ -89,8 +84,6 @@ struct Shared {
 
 #[derive(Debug, Default)]
 struct State {
-    /// Another design has been loaded since.
-    replaced: bool,
     /// Indices of the modules that have an [`Ip`].
     in_use: HashSet<usize>,
     /// Address ranges that have been mapped, by base and size.
@@ -106,9 +99,7 @@ impl Overlay {
     /// This sets the clocks of the programmable logic and the widths of the ports to it as the design
     /// needs them. [Shutdown managers] in the previous design are used if this crate loaded it.
     ///
-    /// Nothing is changed if the files are not right for each other or for this device, or if anything in
-    /// this process still uses the previous design: an [`Ip`], a driver, or an [`Mmio`] or register that
-    /// came from one. Once a new design is loaded, earlier overlays give [`Error::Replaced`].
+    /// The steps are those of PYNQ's `Overlay.download`.
     ///
     /// [Shutdown managers]: https://docs.amd.com/r/en-US/pg305-dfx-axi-shutdown-manager
     ///
@@ -122,14 +113,7 @@ impl Overlay {
     /// responsibility for what your own code writes to the registers of such IP.
     pub unsafe fn load(bit: impl AsRef<Path>) -> Result<Self> {
         let files = load::Files::read(bit.as_ref())?;
-        let system = System::real();
-        let mut active = lock(&ACTIVE);
-        let prepared = load::prepare(&system, files)?;
-        retire(&active)?;
-        active.clear();
-        let overlay = Self::new(load::run(&system, prepared)?, false);
-        active.push(Arc::downgrade(&overlay.0));
-        Ok(overlay)
+        Ok(Self::new(load::download(&System::real(), files)?, false))
     }
 
     /// Uses the design that is already loaded, described by a handoff file.
@@ -142,11 +126,7 @@ impl Overlay {
     /// Some IP can write to any memory when told to through its registers. By calling this you also take
     /// responsibility for what your own code writes to the registers of such IP.
     pub unsafe fn attach(hwh: impl AsRef<Path>) -> Result<Self> {
-        let overlay = Self::new(Design::from_file(hwh)?, false);
-        let mut active = lock(&ACTIVE);
-        active.retain(|other| other.strong_count() > 0);
-        active.push(Arc::downgrade(&overlay.0));
-        Ok(overlay)
+        Ok(Self::new(Design::from_file(hwh)?, false))
     }
 
     /// Uses ordinary memory instead of hardware, for running driver code on any computer.
@@ -182,7 +162,6 @@ impl Overlay {
         if self.0.simulated {
             return Err(Error::Unsupported("PL clocks of a simulated overlay".into()));
         }
-        let _changing = self.0.current()?;
         f(&Clocks::new(&System::real(), self.design())?)
     }
 
@@ -217,7 +196,7 @@ impl Overlay {
     }
 
     fn take(&self, index: usize) -> Result<Ip> {
-        if !self.0.current()?.in_use.insert(index) {
+        if !self.0.state().in_use.insert(index) {
             return Err(Error::InUse(self.design().modules()[index].path.clone()));
         }
         Ok(Ip { overlay: self.clone(), index })
@@ -230,41 +209,9 @@ fn binds<D: Driver>(module: &Module) -> bool {
 
 impl Shared {
     fn state(&self) -> MutexGuard<'_, State> {
-        lock(&self.state)
+        // The state is consistent between any two statements, so a panic elsewhere does not matter.
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
-
-    /// The state, if the design is still loaded.
-    fn current(&self) -> Result<MutexGuard<'_, State>> {
-        let state = self.state();
-        if state.replaced {
-            return Err(Error::Replaced);
-        }
-        Ok(state)
-    }
-}
-
-/// Locks data that is consistent between any two statements, so a panic elsewhere does not matter.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Marks all overlays as replaced, or none if any of them is in use.
-fn retire(overlays: &[Weak<Shared>]) -> Result<()> {
-    let overlays: Vec<_> = overlays.iter().filter_map(Weak::upgrade).collect();
-    let mut states: Vec<_> = overlays.iter().map(|overlay| (overlay, overlay.state())).collect();
-    for (overlay, state) in &states {
-        if let Some(&index) = state.in_use.iter().next() {
-            return Err(Error::InUse(overlay.design.modules()[index].path.clone()));
-        }
-        if let Some((_, window)) = state.windows.iter().find(|(_, window)| window.is_shared()) {
-            return Err(Error::InUse(format!("address {:#x}", window.phys_addr())));
-        }
-    }
-    for (_, state) in &mut states {
-        state.replaced = true;
-        state.windows.clear();
-    }
-    Ok(())
 }
 
 /// Exclusive use of one IP in an [`Overlay`]. Dropping it makes the IP available again.
@@ -383,24 +330,6 @@ mod tests {
         assert!(overlay.find::<Generator>().is_err());
         drop(gen);
         overlay.ip::<Generator>("rf/gen").unwrap();
-    }
-
-    #[test]
-    fn a_design_in_use_is_not_replaced() {
-        let (a, b) = (overlay(), overlay());
-        let all = [Arc::downgrade(&a.0), Arc::downgrade(&b.0)];
-        let gen: Generator = b.ip("rf/gen").unwrap();
-        assert!(matches!(retire(&all), Err(Error::InUse(what)) if what == "rf/gen"));
-        // A register can outlive the driver.
-        let register = gen.lite.reg(0).unwrap();
-        drop(gen);
-        assert!(matches!(retire(&all), Err(Error::InUse(what)) if what == "address 0xa0001000"));
-        a.raw_ip("rf/fifo").unwrap();
-
-        drop(register);
-        retire(&all).unwrap();
-        assert!(matches!(a.raw_ip("rf/fifo"), Err(Error::Replaced)));
-        assert!(matches!(b.ip::<Generator>("rf/gen"), Err(Error::Replaced)));
     }
 
     #[test]

@@ -5,6 +5,7 @@
 //! * [`overlay`]: loading a design into the programmable logic, and drivers for the IP in it.
 //! * [`bitstream`]: reading bitstream files (`.bit`).
 //! * [`rfclk`]: the clock chips of RFSoC boards.
+//! * `rfdc`: the RF data converters of RFSoCs, with the `rfdc` feature.
 //! * [`dma`]: the driver for the AXI DMA engine.
 //! * [`memory`]: buffers that hardware can read and write.
 //! * [`mmio`]: reading and writing registers and memories.
@@ -46,6 +47,8 @@ pub mod memory;
 pub mod mmio;
 pub mod overlay;
 pub mod rfclk;
+#[cfg(feature = "rfdc")]
+pub mod rfdc;
 mod system;
 
 pub use error::{Error, Result};

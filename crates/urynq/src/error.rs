@@ -23,15 +23,6 @@ pub enum Error {
     },
     /// The bitstream file is damaged or of another format.
     Bitstream(String),
-    /// The design is for another device than the one it should run on.
-    WrongDevice {
-        /// What the design is for.
-        design: String,
-        /// What is there.
-        found: String,
-    },
-    /// Another design has been loaded, so this one is gone.
-    Replaced,
     /// The kernel did not accept the device tree overlay with this name.
     DeviceTree(String),
     /// A clock cannot be read or set.
@@ -96,6 +87,13 @@ pub enum Error {
         /// Why it failed.
         source: io::Error,
     },
+    /// The RF data converter driver reported an error.
+    Rfdc {
+        /// Path of the converter.
+        path: String,
+        /// What is wrong.
+        reason: String,
+    },
     /// A DMA engine reported an error, or cannot do what was asked.
     Dma {
         /// Path of the engine.
@@ -111,8 +109,6 @@ impl fmt::Display for Error {
             Error::File { path, source } => write!(f, "cannot read {}: {source}", path.display()),
             Error::Write { path, source } => write!(f, "cannot write {}: {source}", path.display()),
             Error::Bitstream(msg) => write!(f, "invalid bitstream file: {msg}"),
-            Error::WrongDevice { design, found } => write!(f, "the design is for {design}, not for {found}"),
-            Error::Replaced => f.write_str("another design has been loaded in place of this one"),
             Error::DeviceTree(name) => write!(f, "the kernel did not apply the device tree overlay {name:?}"),
             Error::Clock(msg) => f.write_str(msg),
             Error::Xml(e) => write!(f, "invalid XML in handoff file: {e}"),
@@ -142,6 +138,7 @@ impl fmt::Display for Error {
                 write!(f, "{path} is {vlnv}, but the driver is for {}", binds.join(", "))
             }
             Error::Allocate { bytes, source } => write!(f, "cannot allocate {bytes} bytes: {source}"),
+            Error::Rfdc { path, reason } => write!(f, "{path}: {reason}"),
             Error::Dma { path, reason } => write!(f, "{path}: {reason}"),
         }
     }

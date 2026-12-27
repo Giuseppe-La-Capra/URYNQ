@@ -61,16 +61,6 @@ impl Bitstream {
         data.chunks_exact_mut(4).for_each(<[u8]>::reverse);
         data
     }
-
-    /// Whether this is for the device named in a handoff file, such as `xczu49dr`.
-    pub(crate) fn is_for(&self, device: &str) -> bool {
-        // Depending on the family, one or both of the names lack the `xc`.
-        let strip = |name: &str| {
-            let name = name.to_ascii_lowercase();
-            name.strip_prefix("xc").map(str::to_owned).unwrap_or(name)
-        };
-        strip(&self.part).starts_with(&strip(device))
-    }
 }
 
 struct Reader<'a>(&'a [u8]);
@@ -119,14 +109,6 @@ pub(crate) mod tests {
         assert_eq!((bit.design.as_str(), bit.date.as_str()), ("top;Version=2023.1", "2024/01/02"));
         assert_eq!((bit.part.as_str(), bit.time.as_str()), ("xczu49dr-ffvf1760-2-e", "03:04:05"));
         assert_eq!(bit.to_firmware(), [4, 3, 2, 1, 8, 7, 6, 5]);
-    }
-
-    #[test]
-    fn device_names() {
-        let is_for = |part, device| Bitstream::parse(&bit_file(part, &[0; 4])).unwrap().is_for(device);
-        assert!(is_for("xczu49dr-ffvf1760-2-e", "xczu49dr"));
-        assert!(is_for("7z020clg400", "xc7z020"));
-        assert!(!is_for("xczu48dr-ffvg1517-2-e", "xczu49dr"));
     }
 
     #[test]
