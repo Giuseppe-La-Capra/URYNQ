@@ -89,6 +89,11 @@ const STATUS_SG_ERRORS: u32 = 0b111 << 8;
 const CONTROL_CYCLIC: u32 = 1 << 4;
 /// Interrupt on complete, in the control and status registers.
 const IOC: u32 = 1 << 12;
+/// Interrupt on error, in the control and status registers.
+const ERR_IRQ: u32 = 1 << 14;
+/// The interrupts this driver uses: on completion and on error, so that a failed transfer also wakes
+/// [`Transfer::wait_interrupt`]. PYNQ enables only the first, so it waits forever for a failed transfer.
+const IRQS: u32 = IOC | ERR_IRQ;
 /// Words of a scatter-gather descriptor, which PYNQ spaces 64 bytes apart.
 const DESCRIPTOR_WORDS: usize = 16;
 
@@ -225,6 +230,7 @@ impl Channel {
             return Ok(Transfer { channel: self, buffer: ManuallyDrop::new(buffer), bytes, descriptors });
         }
         self.make_ready()?;
+        self.clear_interrupts();
 
         barrier();
         self.address_low.write(address as u32);
@@ -294,17 +300,24 @@ impl Channel {
             control |= CONTROL_CYCLIC;
         }
         if self.interrupt.is_some() {
-            control |= IOC;
+            control |= IRQS;
         }
         self.control.write(control);
         if !wait_until(|| self.status.read() & STATUS_HALTED == 0) {
             return Err(self.engine.error("the channel does not start"));
         }
+        self.clear_interrupts();
         // Writing the tail starts fetching descriptors. In cyclic mode it points past the last one.
         let tail = if cyclic { at(count) } else { at(count - 1) };
         self.descriptors[2].write(tail as u32);
         self.descriptors[3].write((tail >> 32) as u32);
         Ok(Some(d))
+    }
+
+    /// Clears the interrupt flags that an earlier transfer left, which [`Transfer::wait`] does not
+    /// clear, so that the next [`Transfer::wait_interrupt`] sleeps until this transfer is done.
+    fn clear_interrupts(&self) {
+        self.status.write(IRQS);
     }
 
     /// Stops the channel, as PYNQ's `stop`.
@@ -323,7 +336,7 @@ impl Channel {
             // Only possible if an earlier `Transfer` was leaked instead of dropped.
             return Err(self.engine.error("a transfer is still in progress"));
         }
-        self.control.write(if self.interrupt.is_some() { CONTROL_RUN | IOC } else { CONTROL_RUN });
+        self.control.write(if self.interrupt.is_some() { CONTROL_RUN | IRQS } else { CONTROL_RUN });
         if wait_until(|| self.status.read() & STATUS_HALTED == 0) {
             Ok(())
         } else {
@@ -360,7 +373,15 @@ impl<T: Element> Transfer<'_, T> {
     }
 
     /// Like [`Transfer::wait`], but sleeps on the channel's interrupt instead of reading the status
-    /// register: PYNQ's `wait_async`. Fails if the interrupt of the channel is not connected.
+    /// register: PYNQ's `wait_async`.
+    ///
+    /// The engine raises the interrupt when the transfer is done and when it fails, so this also returns
+    /// for a failed transfer, with its error.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the interrupt of the channel is not connected, if the transfer failed, or as
+    /// [`Interrupt::wait`].
     pub fn wait_interrupt(self) -> Result<(Buffer<T>, usize)> {
         let Some(interrupt) = &self.channel.interrupt else {
             return Err(self.channel.engine.error("the interrupt of this channel is not connected"));
@@ -368,8 +389,13 @@ impl<T: Element> Transfer<'_, T> {
         while !self.is_done() {
             interrupt.wait()?;
         }
-        self.channel.status.write(IOC);
-        self.wait()
+        // The flags are cleared after the result is read. (In the status register a written 1 clears a
+        // flag, so clearing them before would not change the result on hardware; simulated registers
+        // are plain memory, where it would.)
+        let status = self.channel.status.clone();
+        let result = self.wait();
+        status.write(IRQS);
+        result
     }
 
     /// Waits for the transfer to finish, and returns the buffer and the number of bytes transferred.
@@ -598,6 +624,42 @@ mod tests {
             (d[7], d[16 + 7]) = (32, 12);
             regs.write(RX + 4, IDLE).unwrap();
             assert_eq!(transfer.wait().unwrap().1, 44);
+        });
+    }
+
+    /// The resizer design with the receive channel's interrupt wired to the processor's first input.
+    fn with_interrupt(hwh: String) -> String {
+        let pin = r#"<PORT DIR="O" NAME="s2mm_introut" SENSITIVITY="LEVEL_HIGH" SIGIS="INTERRUPT"/>"#;
+        let wired = r#"<PORT DIR="O" NAME="s2mm_introut" SIGIS="INTERRUPT" SIGNAME="dma_irq"><CONNECTIONS><CONNECTION INSTANCE="processing_system7_0" PORT="IRQ_F2P"/></CONNECTIONS></PORT>"#;
+        let input = r#"<PORT DIR="I" LEFT="0" NAME="IRQ_F2P" RIGHT="0" SIGIS="INTERRUPT" SIGNAME="dma_irq"><CONNECTIONS><CONNECTION INSTANCE="axi_dma_0" PORT="s2mm_introut"/></CONNECTIONS></PORT>"#;
+        let ps = hwh.find(r#"MODTYPE="processing_system7""#).unwrap();
+        let ports = ps + hwh[ps..].find("<PORTS>").unwrap() + "<PORTS>".len();
+        let mut hwh = hwh;
+        hwh.insert_str(ports, input);
+        hwh.replacen(pin, wired, 1)
+    }
+
+    #[test]
+    fn a_failed_transfer_wakes_the_interrupt_wait() {
+        with_engine(with_interrupt, |dma, regs, memory| {
+            let mut dma = dma.unwrap();
+            let rx = dma.receive.as_mut().unwrap();
+            let line = rx.interrupt.as_ref().expect("the interrupt is wired").simulated_line();
+            let transfer = rx.start(memory.alloc::<u32>(16).unwrap()).unwrap();
+            assert_eq!(regs.read(RX).unwrap() & IRQS, IRQS);
+            regs.write(RX + 4, 0).unwrap();
+
+            let (done, finished) = std::sync::mpsc::channel();
+            std::thread::scope(|scope| {
+                scope.spawn(move || done.send(transfer.wait_interrupt().map(|(_, bytes)| bytes)).unwrap());
+                std::thread::sleep(Duration::from_millis(20));
+                // A decode error with its interrupt. (The pretend engine keeps the halted bit in step
+                // with the run bit, so it is left out here.)
+                regs.write(RX + 4, 1 << 6 | ERR_IRQ).unwrap();
+                line.raise();
+                let result = finished.recv_timeout(Duration::from_secs(5)).expect("the wait did not return");
+                assert!(result.unwrap_err().to_string().contains("no memory at the address"));
+            });
         });
     }
 

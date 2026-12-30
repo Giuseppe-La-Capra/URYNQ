@@ -4,13 +4,15 @@ The documented differences from PYNQ 4.1.0. For the same operations side by side
 [PYNQ to URYNQ](pynq-to-urynq.md). For the reasons, see
 [How the port follows PYNQ](../explanation/porting.md).
 
-## Changes that were asked for
+## Drivers, registers and buffers
 
 - Every IP in the block design can have a driver, also those without an AXI interface, such as stream
-  FIFOs. `Overlay::find` creates a driver for each IP of a type.
-- A driver gets a separate `Mmio` for each memory-mapped interface of its IP: `ip.mmio("s_axi")`. If
-  an interface has several address ranges, `ip.mmio` fails and `ip.mmio_at` chooses one.
-- Buffers are uncached only, so there is no flushing or invalidating.
+  FIFOs, whose parameters a program may need. PYNQ only gives drivers to IP that the processor can
+  address. `Overlay::find` creates a driver for each IP of a type.
+- A driver gets a separate `Mmio` for each memory-mapped interface of its IP: `ip.mmio("s_axi")`. PYNQ
+  gives an IP one window, onto its first interface. If an interface has several address ranges,
+  `ip.mmio` fails and `ip.mmio_at` chooses one.
+- Buffers are uncached only, so there is no flushing or invalidating, and no cache maintenance to forget.
 
 ## From Rust, and from running without Python
 
@@ -37,6 +39,8 @@ The documented differences from PYNQ 4.1.0. For the same operations side by side
   PYNQ's global state file.
 - Clocks are methods of an overlay, not a global `Clocks` object. The dividers cannot be given directly.
 - GPIO levels are `bool`. A pin is unexported when the `Gpio` is dropped.
+- The AXI GPIO and RGB LED drivers read which outputs are on when they start. PYNQ starts from 0, so its
+  first write after attaching to a running design turns off every other output.
 
 ### Buffers and DMA
 
@@ -45,6 +49,11 @@ The documented differences from PYNQ 4.1.0. For the same operations side by side
 - A channel has one transfer at a time, which the compiler enforces.
 - Dropping a `Transfer` ends it. If the channel is stuck, that resets the engine, which also ends a
   transfer on the other channel.
+- When the channel's interrupt is connected, the engine raises it on errors as well as on completion,
+  so `wait_interrupt` returns for a failed transfer. PYNQ enables only the completion interrupt, so its
+  `wait_async` waits forever for a transfer that fails.
+- Each transfer starts with the channel's interrupt flags cleared, so polling and interrupt waits can be
+  mixed on one channel.
 - Micro mode together with scatter-gather is not supported.
 
 ### RF

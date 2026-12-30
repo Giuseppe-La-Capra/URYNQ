@@ -102,6 +102,15 @@ impl Interrupt {
         Ok(Self { tree, node, number, pin: pin.to_owned() })
     }
 
+    /// The processor line of a simulated overlay, for tests to raise.
+    #[cfg(test)]
+    pub(crate) fn simulated_line(&self) -> Arc<Simulated> {
+        match &self.tree.source {
+            Source::Simulated(line) => line.clone(),
+            Source::Uio(..) => panic!("not a simulated interrupt"),
+        }
+    }
+
     /// The pin, such as `buttons/gpio/ip2intc_irpt`.
     pub fn pin(&self) -> &str {
         &self.pin

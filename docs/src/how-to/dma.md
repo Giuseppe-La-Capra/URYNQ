@@ -70,12 +70,9 @@ let (input, bytes) = rx.start(input)?.wait_interrupt()?;
 ```
 
 [`wait_interrupt`](../api/urynq/dma/struct.Transfer.html#method.wait_interrupt) fails if the interrupt
-is not connected. It has no time limit. The driver enables only the completion interrupt, so a transfer
-that ends in an error may not wake it.
-
-A transfer that you finish with `wait` leaves the channel's completion flag set. A later
-`wait_interrupt` on the same channel then returns the right result, but polls instead of sleeping. Use
-one way of waiting on each channel.
+is not connected. It has no time limit. The engine raises the interrupt when the transfer is done and
+when it fails, so a failed transfer also wakes it, with the transfer's error. You can mix `wait` and
+`wait_interrupt` on a channel: each transfer starts with the channel's interrupt flags cleared.
 
 ## Set a time limit
 

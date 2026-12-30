@@ -77,7 +77,8 @@ pub struct Channel {
     tristate: Reg,
     direction: Direction,
     length: usize,
-    /// The last value written, which is what output pins read back.
+    /// The value of the output pins: read from the data register when the driver starts, so that a
+    /// design that is already running keeps its outputs, and then the last value written.
     value: u32,
     /// The bit of this channel in the interrupt registers.
     interrupt_bit: u32,
@@ -90,12 +91,16 @@ const DEFAULT_LENGTH: usize = 32;
 impl Channel {
     fn new(mmio: &Mmio, index: usize, interrupts: Option<Arc<Interrupts>>) -> Result<Self> {
         let base = index * 8;
+        let data = mmio.reg(base)?;
+        // For output pins, the data register reads back what was last written to it. PYNQ starts from
+        // 0 instead, so its first write after attaching clears every other output.
+        let value = data.read();
         Ok(Self {
-            data: mmio.reg(base)?,
+            data,
             tristate: mmio.reg(base + 4)?,
             direction: Direction::default(),
             length: DEFAULT_LENGTH,
-            value: 0,
+            value,
             interrupt_bit: 1 << index,
             interrupts,
         })
@@ -394,6 +399,19 @@ mod tests {
         gpio.set_length(4, 1).unwrap();
         assert!(matches!(gpio.pin(4), Err(Error::NotFound { .. })));
         assert!(matches!(gpio.wires(30..33), Err(Error::BitRange { .. })));
+    }
+
+    #[test]
+    fn a_running_design_keeps_its_outputs() {
+        let overlay = Overlay::simulated(DESIGN.parse::<Design>().unwrap());
+        // Pins 0 and 7 are already on, as a design that ran before this program left them.
+        overlay.raw_ip("gpio").unwrap().mmio("S_AXI").unwrap().write(0, 0b1000_0001).unwrap();
+        let mut gpio: AxiGpio = overlay.ip("gpio").unwrap();
+        gpio.set_direction(Direction::Output, 1).unwrap();
+        gpio.pin(3).unwrap().on().unwrap();
+        drop(gpio);
+        let data = overlay.raw_ip("gpio").unwrap().mmio("S_AXI").unwrap().read(0).unwrap();
+        assert_eq!(data, 0b1000_1001);
     }
 
     #[test]

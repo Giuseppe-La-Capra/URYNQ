@@ -713,7 +713,7 @@ connector that has the mode, where PYNQ takes that of the last connector.
 - PYNQ.remote (using a board over the network).
 - asyncio. Waiting blocks the thread.
 
-## Behaviour that differs on purpose
+## Behaviour that differs
 
 - Every IP in the block design can have a driver, including those without an AXI interface, such as stream
   FIFOs. `Overlay::find` creates a driver for each IP of a type.
@@ -721,6 +721,8 @@ connector that has the mode, where PYNQ takes that of the last connector.
   address ranges, you choose with `mmio_at`.
 - Versions are kept in full. A driver for `2.0` also covers `2.0.0`, so there is no need to list both.
 - An IP can have one driver at a time. A second request fails with `Error::InUse`.
-- A DMA transfer owns its buffer until it is finished, and reports errors instead of hanging.
+- A DMA transfer owns its buffer until it is finished, and reports errors instead of hanging, also when
+  waiting on the interrupt: the engine raises it on errors as well as on completion.
+- The AXI GPIO and RGB LED drivers start from the outputs that are on, instead of from 0.
 - Waiting for interrupts blocks the thread.
 - Loading and attaching are `unsafe`.

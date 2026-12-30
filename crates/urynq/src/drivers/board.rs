@@ -171,7 +171,9 @@ impl Driver for RgbLeds {
 
     fn new(ip: Ip) -> Result<Self> {
         let data = ip.mmio("S_AXI")?.reg(0)?;
-        Ok(Self { data, value: 0, start_index: None, _ip: ip })
+        // The LEDs that are already lit stay lit: start from what the outputs are, not from 0.
+        let value = data.read();
+        Ok(Self { data, value, start_index: None, _ip: ip })
     }
 }
 
@@ -256,6 +258,18 @@ mod tests {
         assert_eq!(switch.read().unwrap(), 0);
         switch.wait_for_value(0).unwrap();
         assert!(switch.wait_for_value(2).is_err());
+    }
+
+    #[test]
+    fn lit_rgb_leds_stay_lit() {
+        let overlay = overlay();
+        overlay.raw_ip("gpio").unwrap().mmio("S_AXI").unwrap().write(0, 0b111_000).unwrap();
+        let mut leds: RgbLeds = overlay.ip("gpio").unwrap();
+        leds.set_start_index(0);
+        leds.led(0).unwrap().write(RGB_RED).unwrap();
+        drop(leds);
+        let data = overlay.raw_ip("gpio").unwrap().mmio("S_AXI").unwrap().read(0).unwrap();
+        assert_eq!(data, 0b111_000 | RGB_RED);
     }
 
     #[test]

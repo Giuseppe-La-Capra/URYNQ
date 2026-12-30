@@ -36,8 +36,10 @@ board.
 The full list is in [Differences from PYNQ](../reference/differences.md). The reasons fall into a few
 groups.
 
-**Things that were wanted.** Every IP can have a driver, each memory-mapped interface has its own window,
-and buffers are uncached only.
+**The driver model.** Every IP can have a driver, also one that the processor cannot address, because a
+program may need the parameters of IP such as stream FIFOs. Each memory-mapped interface has its own
+window, because IP often keep registers and memory behind separate interfaces. Buffers are uncached only:
+one kind of buffer, with no cache maintenance to forget.
 
 **Rust.** Things that PYNQ does when the program runs, such as making attributes and picking driver classes,
 become explicit requests that the compiler can check. Rules that PYNQ leaves to the user, such as one user
@@ -51,5 +53,5 @@ compiling MicroBlaze C code in a notebook, have no place.
 **Robustness.** In several places where PYNQ would wait forever, URYNQ gives up with an error. A few
 decoding mistakes in the Pmod and Grove drivers are fixed instead of copied.
 
-A change to URYNQ should keep it doing what PYNQ does, unless the difference is wanted and written down;
+A change to URYNQ should keep it doing what PYNQ does, unless the difference is intended and written down;
 see [Contributing](../contributing.md).
