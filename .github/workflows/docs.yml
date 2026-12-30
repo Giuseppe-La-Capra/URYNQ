@@ -1,0 +1,52 @@
+# Builds the guide (docs/) and the API documentation, and publishes them to GitHub Pages through the
+# gh-pages branch, with docs/publish.sh. Runs when master changes something that is on the site, and by
+# hand from the Actions tab.
+name: Documentation
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "docs/**"
+      - "crates/urynq/src/**"
+      - "crates/urynq/MIGRATING.md"
+      - "crates/urynq/Cargo.toml"
+      - "LICENSE"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One publish at a time; a newer one replaces one that is waiting.
+concurrency:
+  group: documentation
+  cancel-in-progress: true
+
+env:
+  MDBOOK_VERSION: "0.5.3"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mdBook
+        run: |
+          url="https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL "$url" | tar -xz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      # clang is on the runner, so the API documentation includes the rfdc and hdmi features.
+      - name: Build and publish
+        env:
+          PUBLISH_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          docs/publish.sh

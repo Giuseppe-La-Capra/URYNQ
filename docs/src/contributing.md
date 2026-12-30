@@ -61,13 +61,18 @@ A page is one of the four; if it starts to be two, it is split, and the pages li
 ```bash
 cd docs
 mdbook serve --open      # the guide, rebuilt on every change
-./publish.sh             # the guide and the API documentation, to GitHub Pages
+./publish.sh --build     # the guide and the API documentation, into docs/book
 ```
+
+The site is published by itself: the workflow `.github/workflows/docs.yml` runs `publish.sh` on every
+change to `master` that affects the site (the `docs` folder, the crate's source, `MIGRATING.md`, its
+`Cargo.toml` or the licence). It can also be run by hand from the repository's **Actions** tab, and
+`./publish.sh` without `--build` publishes from your computer.
 
 `mdbook` is a single program: download it from the
 [mdBook releases](https://github.com/rust-lang/mdBook/releases), or run `cargo install mdbook`.
 `publish.sh` builds the guide, builds the API documentation into its `api` folder, and pushes the result
-to the `gh-pages` branch, which GitHub Pages serves.
+to the `gh-pages` branch, which GitHub Pages serves. The branch holds one commit, replaced each time.
 
 GitHub Pages is turned on once, in the repository's settings: **Settings → Pages → Build and deployment**,
 source **Deploy from a branch**, branch **gh-pages**, folder **/ (root)**. The site is then at
