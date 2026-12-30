@@ -1,0 +1,20 @@
+/* URYNQ colours, from the logo: slate #1F2933 and rust orange #E8743B. Links use a darker orange so that
+   text keeps a contrast of at least 4.5:1 on the light themes. */
+.light, .rust {
+    --links: #B4441C;
+    --sidebar-active: #B4441C;
+    --inline-code-color: #9A3412;
+}
+.navy, .coal, .ayu {
+    --links: #F0915F;
+    --sidebar-active: #F0915F;
+}
+.logo {
+    display: block;
+    max-width: 420px;
+    width: 80%;
+    margin: 1.5em auto 2em;
+}
+.logo-dark { display: none; }
+.navy .logo-light, .coal .logo-light, .ayu .logo-light { display: none; }
+.navy .logo-dark, .coal .logo-dark, .ayu .logo-dark { display: block; }

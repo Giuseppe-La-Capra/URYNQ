@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="A design in the programmable logic, and drivers for the IP in it."><title>urynq::overlay - Rust</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-020b02a2.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="urynq" data-themes="" data-resource-suffix="" data-rustdoc-version="1.101.0 (4fe83d837 2026-12-22)" data-channel="1.101.0" data-search-js="search-835b9732.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-9b351432.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../sidebar-items.js"></script><script defer src="../../static.files/main-b2682d9c.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-101b5a15.css"></noscript><link rel="icon" href="https://giuseppe-la-capra.github.io/URYNQ/favicon.svg"></head><body class="rustdoc mod"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><rustdoc-topbar><h2><a href="#">Module overlay</a></h2></rustdoc-topbar><nav class="sidebar"><div class="sidebar-crate"><a class="logo-container" href="../../urynq/index.html"><img src="https://giuseppe-la-capra.github.io/URYNQ/images/mark.svg" alt="logo"></a><h2><a href="../../urynq/index.html">urynq</a><span class="version">0.1.0</span></h2></div><div class="sidebar-elems"><section id="rustdoc-toc"><h2 class="location"><a href="#">Module overlay</a></h2><h3><a href="#structs">Module Items</a></h3><ul class="block"><li><a href="#structs" title="Structs">Structs</a></li><li><a href="#traits" title="Traits">Traits</a></li></ul></section><div id="rustdoc-modnav"><h2 class="in-crate"><a href="../index.html">In crate urynq</a></h2></div></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><div class="width-limiter"><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><div class="rustdoc-breadcrumbs"><a href="../index.html">urynq</a></div><h1>Module <span>overlay</span>&nbsp;<button id="copy-path" title="Copy item path to clipboard">Copy item path</button></h1><rustdoc-toolbar></rustdoc-toolbar><span class="sub-heading"><a class="src" href="../../src/urynq/overlay.rs.html#1-502">Source</a> </span></div><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>A design in the programmable logic, and drivers for the IP in it.</p>
+<p>Everything in the block design is an IP here, whether or not the processor can address it. A
+<a href="trait.Driver.html" title="trait urynq::overlay::Driver"><code>Driver</code></a> says which types of IP it is for and is built from an <a href="struct.Ip.html" title="struct urynq::overlay::Ip"><code>Ip</code></a>, which gives it the parameters
+and connections of the IP and access to <em>each</em> of its memory-mapped interfaces.</p>
+
+<div class="example-wrap"><pre class="rust rust-example-rendered"><code><span class="kw">use </span>urynq::{Driver, Ip, Mmio, Overlay, <span class="prelude-ty">Result</span>};
+
+<span class="doccomment">/// A stream FIFO: no registers, but its size is worth knowing.
+</span><span class="kw">struct </span>Fifo {
+    bytes: u64,
+}
+
+<span class="kw">impl </span>Driver <span class="kw">for </span>Fifo {
+    <span class="kw">const </span>BINDS: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str] = <span class="kw-2">&amp;</span>[<span class="string">"xilinx.com:ip:axis_data_fifo"</span>];
+
+    <span class="kw">fn </span>new(ip: Ip) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="self">Self</span>&gt; {
+        <span class="kw">let </span>p = <span class="kw-2">&amp;</span>ip.module().parameters;
+        <span class="prelude-val">Ok</span>(<span class="self">Self </span>{ bytes: p.int(<span class="string">"C_AXIS_TDATA_WIDTH"</span>)<span class="question-mark">? </span>* p.int(<span class="string">"C_FIFO_DEPTH"</span>)<span class="question-mark">? </span>/ <span class="number">8 </span>})
+    }
+}
+
+<span class="doccomment">/// A signal generator with its registers and its memory on separate interfaces.
+</span><span class="kw">struct </span>Generator {
+    registers: Mmio,
+    samples: Mmio,
+    _ip: Ip,
+}
+
+<span class="kw">impl </span>Driver <span class="kw">for </span>Generator {
+    <span class="kw">const </span>BINDS: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str] = <span class="kw-2">&amp;</span>[<span class="string">"example.org:ip:generator:1.0"</span>];
+
+    <span class="kw">fn </span>new(ip: Ip) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="self">Self</span>&gt; {
+        <span class="prelude-val">Ok</span>(<span class="self">Self </span>{ registers: ip.mmio(<span class="string">"s_lite"</span>)<span class="question-mark">?</span>, samples: ip.mmio(<span class="string">"s_full"</span>)<span class="question-mark">?</span>, _ip: ip })
+    }
+}
+
+<span class="comment">// SAFETY: design.hwh describes design.bit, and nothing else uses the programmable logic.
+</span><span class="kw">let </span>overlay = <span class="kw">unsafe </span>{ Overlay::load(<span class="string">"design.bit"</span>)<span class="question-mark">? </span>};
+<span class="kw">let </span>generator: Generator = overlay.ip(<span class="string">"generator_0"</span>)<span class="question-mark">?</span>;
+<span class="kw">let </span>fifos: Vec&lt;(String, Fifo)&gt; = overlay.find()<span class="question-mark">?</span>;</code></pre></div></div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Ip.html" title="struct urynq::overlay::Ip">Ip</a></dt><dd>Exclusive use of one IP in an <a href="struct.Overlay.html" title="struct urynq::overlay::Overlay"><code>Overlay</code></a>. Dropping it makes the IP available again.</dd><dt><a class="struct" href="struct.Overlay.html" title="struct urynq::overlay::Overlay">Overlay</a></dt><dd>A design that is in the programmable logic. Cloning is cheap.</dd></dl><h2 id="traits" class="section-header">Traits<a href="#traits" class="anchor">§</a></h2><dl class="item-table"><dt><a class="trait" href="trait.Driver.html" title="trait urynq::overlay::Driver">Driver</a></dt><dd>Controls one type of IP.</dd><dt><a class="trait" href="trait.Hierarchy.html" title="trait urynq::overlay::Hierarchy">Hierarchy</a></dt><dd>Controls a hierarchy of IP, as PYNQ’s subclasses of <code>DefaultHierarchy</code>.</dd></dl></section></div></main></body></html>

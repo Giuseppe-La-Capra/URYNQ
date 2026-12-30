@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["SENSORS"],"enum":["Awb"],"fn":["detect_sensor","find_i2c_bus","power_cycle"],"struct":["LinuxI2c","Ov5640","SensorDriver","SensorInfo"],"trait":["CameraSensor"],"type":["SensorBus"]};

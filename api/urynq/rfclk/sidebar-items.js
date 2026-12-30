@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Kind"],"fn":["read_tics"],"struct":["Chip","Chips"]};

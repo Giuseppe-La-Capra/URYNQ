@@ -1,0 +1,868 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>PYNQ to URYNQ - URYNQ</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="PYNQ in Rust: runtime overlays and drivers for AMD/Xilinx adaptive SoCs">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-f13c5b4d.svg">
+        <link rel="shortcut icon" href="../favicon-1416550b.png">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-0392ca55.css">
+        <link rel="stylesheet" href="../css/chrome-fc474251.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/urynq-0ca42b11.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-1f84dee9.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-1beeb946.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">URYNQ</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/Giuseppe-La-Capra/URYNQ" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/Giuseppe-La-Capra/URYNQ/edit/master/docs/src/reference/pynq-to-urynq.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <!-- The text is kept in crates/urynq/MIGRATING.md, next to the crate, and included here. -->
+<h1 id="moving-from-pynq-to-urynq"><a class="header" href="#moving-from-pynq-to-urynq">Moving from PYNQ to URYNQ</a></h1>
+<p>This guide is for people who know PYNQ. Each section shows the PYNQ code, then the URYNQ code, then the
+difference. The reference documentation is <code>cargo doc --open</code>, and <code>cargo doc --open --features rfdc</code> for the
+RF data converters. The README says which parts have run on a board.</p>
+<p>The Rust snippets are fragments. They are meant for a function that returns <code>urynq::Result&lt;()&gt;</code>, with
+<code>overlay</code> already loaded.</p>
+<h2 id="loading-an-overlay"><a class="header" href="#loading-an-overlay">Loading an overlay</a></h2>
+<pre><code class="language-python">from pynq import Overlay
+
+overlay = Overlay("design.bit")                    # load
+overlay = Overlay("design.bit", download=False)    # use what is loaded
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::{Design, Overlay};
+
+// SAFETY: design.hwh describes design.bit, and nothing else uses the programmable logic.
+let overlay = unsafe { Overlay::load("design.bit")? };
+
+// SAFETY: this design is loaded and clocked, and nothing else uses it.
+let overlay = unsafe { Overlay::attach("design.hwh")? };
+
+// No hardware: registers are ordinary memory.
+let overlay = Overlay::simulated(Design::from_file("design.hwh")?);
+<span class="boring">}</span></code></pre>
+<ul>
+<li><code>load</code> needs <code>design.hwh</code> next to <code>design.bit</code>, and passes <code>design.dtbo</code> to the kernel if it is there.
+The path is used as given.</li>
+<li><code>attach</code> takes the handoff file, not the bitstream, and does not set any clock.</li>
+<li><code>load</code> and <code>attach</code> are <code>unsafe</code> because the program cannot check what they rely on. The handoff file
+must describe exactly the design in the programmable logic, and no other program may use or replace it
+while the overlay, or anything obtained from it, is in use. Some IP can write to any memory when told to
+through its registers, so the caller also answers for what is written to those registers.</li>
+<li>An <code>Overlay</code> is cheap to clone. <code>overlay.design()</code> returns the parsed handoff file (<code>Design</code>), which has
+<code>modules()</code>, <code>addressable()</code>, <code>module(path)</code>, <code>interrupts()</code> and <code>pl_clocks()</code>. These take the place of
+<code>ip_dict</code>, <code>interrupt_pins</code> and <code>interrupt_controllers</code>.</li>
+</ul>
+<h2 id="access-to-ip"><a class="header" href="#access-to-ip">Access to IP</a></h2>
+<pre><code class="language-python">dma = overlay.axi_dma_0
+fir = overlay.radio.fir_0
+info = overlay.ip_dict["axi_dma_0"]
+value = fir.read(0x10)
+fir.write(0x10, 1)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::dma::AxiDma;
+
+let dma: AxiDma = overlay.ip("axi_dma_0")?;
+let all: Vec&lt;(String, AxiDma)&gt; = overlay.find()?; // every IP the driver is for
+
+let fir = overlay.raw_ip("radio/fir_0")?; // no driver
+let regs = fir.mmio("S_AXI")?;            // by interface name
+let other = fir.mmio_at(0)?;              // by position in module().segments
+let value = regs.read(0x10)?;
+regs.write(0x10, 1)?;
+println!("{} at {:#x}", fir.module().vlnv, regs.phys_addr());
+<span class="boring">}</span></code></pre>
+<p>There are no attributes generated from the design: IP are looked up by path, and you name the driver type.
+<code>ip</code> fails if the driver is not for that type of IP or if the IP is in use. <code>mmio</code> fails if the interface
+has more than one address range; use <code>mmio_at</code> then. <code>ip</code> and <code>raw_ip</code> also give IP that the processor
+cannot address, for their parameters and connections.</p>
+<h3 id="registers"><a class="header" href="#registers">Registers</a></h3>
+<pre><code class="language-python">fir.register_map.CTRL.AP_START = 1
+done = fir.register_map.CTRL.AP_DONE
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let segment = fir.module().segment("S_AXI")?;
+let ctrl = segment.register("CTRL")?;
+let reg = ctrl.bind(&amp;regs)?;                    // Reg
+let start = ctrl.field("AP_START")?.bind(&amp;reg)?; // Field
+let done = ctrl.field("AP_DONE")?.bind(&amp;reg)?;
+start.write(1);
+let finished = done.read();
+<span class="boring">}</span></code></pre>
+<p>The names come from the handoff file, as in PYNQ. There is no <code>register_map</code> object. Look the register and
+field up once and keep the <code>Reg</code> and <code>Field</code>; reading or writing them is then a single load or store and
+cannot fail. <code>Field::write</code> and <code>Reg::modify</code> are read-modify-write and not atomic. <code>Field::insert</code> puts
+several fields into one word, to write them together.</p>
+<h3 id="raw-memory-windows"><a class="header" href="#raw-memory-windows">Raw memory windows</a></h3>
+<pre><code class="language-python">from pynq import MMIO
+m = MMIO(0xA0000000, 0x1000)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::Mmio;
+
+// SAFETY: a device is present and clocked at this range, and nothing else uses it.
+let m = unsafe { Mmio::map(0xA000_0000, 0x1000)? };
+let scratch = Mmio::anonymous(4096)?; // ordinary memory, for tests
+<span class="boring">}</span></code></pre>
+<p><code>Mmio</code> has <code>read</code>, <code>write</code>, <code>read_words</code>, <code>write_words</code>, <code>fill</code>, <code>window</code> and <code>reg</code>. All offsets must be
+multiples of four.</p>
+<h2 id="writing-drivers"><a class="header" href="#writing-drivers">Writing drivers</a></h2>
+<pre><code class="language-python">from pynq import DefaultIP
+
+class Fir(DefaultIP):
+    bindto = ["example.org:hls:fir:1.0"]
+
+    def __init__(self, description):
+        super().__init__(description)
+
+    def start(self):
+        self.write(0x00, 1)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::{Driver, Ip, Reg, Result};
+
+struct Fir {
+    control: Reg,
+    _ip: Ip,
+}
+
+impl Driver for Fir {
+    const BINDS: &amp;'static [&amp;'static str] = &amp;["example.org:hls:fir:1.0"];
+
+    fn new(ip: Ip) -&gt; Result&lt;Self&gt; {
+        let control = ip.mmio("S_AXI")?.reg(0x00)?;
+        Ok(Self { control, _ip: ip })
+    }
+}
+
+impl Fir {
+    fn start(&amp;self) {
+        self.control.write(1);
+    }
+}
+
+let fir: Fir = overlay.ip("fir_0")?;
+<span class="boring">}</span></code></pre>
+<p>Nothing is registered: you ask for the driver type you want. Keep the <code>Ip</code> in the driver, because the IP
+counts as in use until it is dropped. A pattern in <code>BINDS</code> is <code>vendor:library:name</code>, optionally with a
+version; <code>2.0</code> also covers <code>2.0.0</code> and <code>2.0.1</code>. Parameters are read with
+<code>ip.module().parameters.int("...")</code>, <code>get</code> or <code>parse</code>.</p>
+<h3 id="hierarchies"><a class="header" href="#hierarchies">Hierarchies</a></h3>
+<pre><code class="language-python">from pynq import DefaultHierarchy
+
+class Radio(DefaultHierarchy):
+    @staticmethod
+    def checkhierarchy(description):
+        return "fir_0" in description["ip"]
+
+radio = overlay.radio
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::{Design, Hierarchy, Overlay, Result};
+
+struct Radio {
+    fir: Fir,
+}
+
+impl Hierarchy for Radio {
+    fn check(design: &amp;Design, path: &amp;str) -&gt; bool {
+        design.module(&amp;format!("{path}/fir_0")).is_ok()
+    }
+
+    fn new(overlay: &amp;Overlay, path: &amp;str) -&gt; Result&lt;Self&gt; {
+        Ok(Self { fir: overlay.ip(&amp;format!("{path}/fir_0"))? })
+    }
+}
+
+let radio: Radio = overlay.hierarchy("radio")?;
+let radios: Vec&lt;(String, Radio)&gt; = overlay.find_hierarchies()?;
+<span class="boring">}</span></code></pre>
+<p><code>hierarchy</code> fails if <code>check</code> returns false. <code>overlay.hierarchies()</code> lists all paths.</p>
+<h2 id="memory"><a class="header" href="#memory">Memory</a></h2>
+<pre><code class="language-python">from pynq import allocate
+
+buf = allocate(1024, dtype="i2")
+buf[:] = 0
+address = buf.physical_address
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::Memory;
+
+let memory = Memory::open()?;                 // or Memory::simulated()
+let mut buf = memory.alloc::&lt;i16&gt;(1024)?;     // zeroed
+buf.fill(0);                                  // a Buffer is a slice
+let address = buf.phys_addr();
+<span class="boring">}</span></code></pre>
+<p>Buffers come from the <code>zocl</code> kernel driver, without XRT; opening it normally needs root. They are one-
+dimensional slices of a number type or of arrays of numbers, not numpy arrays. They are always uncached,
+so there is no <code>flush</code>, <code>invalidate</code>, <code>sync_to_device</code> or <code>sync_from_device</code>. A buffer is released when it
+is dropped. <code>urynq::memory::barrier()</code> orders buffer accesses relative to register accesses when you drive
+hardware yourself.</p>
+<h2 id="dma"><a class="header" href="#dma">DMA</a></h2>
+<pre><code class="language-python">dma = overlay.axi_dma_0
+dma.sendchannel.transfer(out_buf)
+dma.recvchannel.transfer(in_buf, nbytes=4096)
+dma.sendchannel.wait()
+await dma.recvchannel.wait_async()
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::dma::AxiDma;
+
+let mut dma: AxiDma = overlay.ip("axi_dma_0")?;
+let tx = dma.send.as_mut().expect("send channel");     // None if not built
+let rx = dma.receive.as_mut().expect("receive channel");
+
+let receiving = rx.start_range(in_buf, 0..2048)?;      // a range of elements
+let sending = tx.start(out_buf)?;
+let (out_buf, _) = sending.wait()?;                    // polls
+let (in_buf, bytes) = receiving.wait_interrupt()?;     // sleeps on the interrupt
+<span class="boring">}</span></code></pre>
+<ul>
+<li><code>start</code> takes the <code>Buffer</code>, and <code>wait</code> gives it back with the number of bytes transferred. The program
+cannot touch the data during a transfer.</li>
+<li>A channel has one transfer at a time, which the compiler enforces.</li>
+<li>Dropping a <code>Transfer</code> ends it. If the channel is stuck, that resets the engine, which also ends a
+transfer on the other channel.</li>
+<li><code>wait</code> keeps the CPU busy and waits forever if the stream never ends. Use <code>is_done()</code> with your own time
+limit if that can happen.</li>
+<li><code>wait_interrupt</code> takes the place of <code>wait_async</code> and fails if the interrupt is not connected.</li>
+<li>Simple and scatter-gather mode are chosen by how the engine was built. Micro mode with scatter-gather is
+not supported.</li>
+</ul>
+<h3 id="cyclic-mode"><a class="header" href="#cyclic-mode">Cyclic mode</a></h3>
+<pre><code class="language-python">dma.sendchannel.transfer(buf, cyclic=True)
+dma.sendchannel.stop()
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let cyclic = tx.start_cyclic(buf)?;
+let buf = cyclic.stop()?;
+<span class="boring">}</span></code></pre>
+<p>Only for the send channel of a scatter-gather engine. Dropping the <code>Cyclic</code> also stops it.</p>
+<h2 id="interrupts"><a class="header" href="#interrupts">Interrupts</a></h2>
+<pre><code class="language-python">from pynq import Interrupt
+
+await Interrupt("buttons_gpio/ip2intc_irpt").wait()
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use std::time::Duration;
+
+let irq = overlay.interrupt("buttons_gpio/ip2intc_irpt")?;
+irq.wait()?;                                              // blocks the thread
+let fired: bool = irq.wait_timeout(Duration::from_secs(1))?;
+<span class="boring">}</span></code></pre>
+<p>There is no asyncio. The calling thread blocks; several threads can wait on different lines of the same
+controller. As in PYNQ, the cause in the IP is not cleared, so do that before you wait again. <code>Ip</code> has
+<code>interrupt(pin)</code> for a pin of its own.</p>
+<h2 id="clocks"><a class="header" href="#clocks">Clocks</a></h2>
+<pre><code class="language-python">from pynq import Clocks
+
+Clocks.fclk0_mhz = 100
+print(Clocks.fclk0_mhz, Clocks.cpu_mhz)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let actual = overlay.set_pl_clock_mhz(0, 100.0)?; // clock 0 to 3
+println!("{} {}", overlay.pl_clock_mhz(0)?, overlay.cpu_mhz()?);
+<span class="boring">}</span></code></pre>
+<p>The clocks are methods of an overlay, not a global object. <code>set_pl_clock_mhz</code> returns the frequency
+reached, which is at most 1% above the request. There is no way to give the dividers directly. Zynq-7000
+and Zynq UltraScale+ only; a simulated overlay has no clocks. <code>Overlay::load</code> sets the clocks the design
+needs.</p>
+<h2 id="partial-reconfiguration"><a class="header" href="#partial-reconfiguration">Partial reconfiguration</a></h2>
+<pre><code class="language-python">overlay.pr_download("pr_0", "partial.bit", dtbo="partial.dtbo")
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use std::path::Path;
+
+// SAFETY: partial.hwh describes partial.bit, made for pr_0, and nothing uses the IP of the region.
+let updated =
+    unsafe { overlay.pr_download("pr_0", "partial.bit", Some(Path::new("partial.dtbo")))? };
+<span class="boring">}</span></code></pre>
+<p>The handoff file must be next to the partial bitstream. The call returns a new overlay that has the IP of
+the region; the old overlay does not. Existing drivers keep working through either.</p>
+<h2 id="ps-gpio"><a class="header" href="#ps-gpio">PS GPIO</a></h2>
+<pre><code class="language-python">from pynq import GPIO
+
+led = GPIO(GPIO.get_gpio_pin(10), "out")
+led.write(1)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::gpio::{Direction, Gpio};
+
+let led = Gpio::new(Gpio::pin(10, None)?, Direction::Out)?;
+led.write(true)?;
+<span class="boring">}</span></code></pre>
+<p>Levels are <code>bool</code>. The pin is unexported when the <code>Gpio</code> is dropped; <code>release</code> does the same and reports
+errors.</p>
+<p>PS GPIO pins wired to a port of an IP (PYNQ’s <code>gpio_dict</code>, usually through an <code>xlslice</code>) come from the
+IP, as attributes of a <code>DefaultIP</code> do in PYNQ:</p>
+<pre><code class="language-python">overlay.my_ip.reset_in.write(1)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let ip = overlay.raw_ip("my_ip")?;
+ip.gpio("reset_in")?.write(true)?;
+<span class="boring">}</span></code></pre>
+<p><code>Design::gpio()</code> lists the lines, as <code>gpio_dict</code>.</p>
+<h2 id="axi-gpio-axi-iic-and-the-stream-switch"><a class="header" href="#axi-gpio-axi-iic-and-the-stream-switch">AXI GPIO, AXI IIC and the stream switch</a></h2>
+<pre><code class="language-python">gpio = overlay.axi_gpio_0
+gpio.setdirection("out", channel=1)
+gpio.channel1[0].on()
+
+iic = overlay.axi_iic_0
+iic.send(0x50, bytes([0, 16]), 2)
+
+switch = overlay.axis_switch_0
+switch.mi = [-1, 2, 1]
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::drivers::{
+    axigpio::{AxiGpio, Direction},
+    axiswitch::StreamSwitch,
+    iic::AxiIic,
+};
+
+let mut gpio: AxiGpio = overlay.ip("axi_gpio_0")?;
+gpio.set_direction(Direction::Output, 1)?;   // channel 1 or 2
+gpio.pin(0)?.on()?;                          // channel 1
+gpio.channel2.wires(0..4)?.write(0b1010)?;   // end is exclusive
+
+let mut iic: AxiIic = overlay.ip("axi_iic_0")?;
+iic.send(0x50, &amp;[0, 16], false)?;            // last argument: repeated start
+let mut data = [0; 4];
+iic.receive(0x50, &amp;mut data, false)?;
+
+let mut switch: StreamSwitch = overlay.ip("axis_switch_0")?;
+switch.set_mi(&amp;[-1, 2, 1])?;
+<span class="boring">}</span></code></pre>
+<p>Lengths come from the slices. <code>Wires::wait_for_value</code> and <code>Channel::wait_for_interrupt</code> block instead of
+being coroutines. The switch also has <code>default</code>, <code>disable</code> and <code>mi</code>.</p>
+<h2 id="board-leds-switches-buttons-and-rgb-leds"><a class="header" href="#board-leds-switches-buttons-and-rgb-leds">Board LEDs, switches, buttons and RGB LEDs</a></h2>
+<pre><code class="language-python">base.leds[0].on()
+base.buttons[0].wait_for_value(1)
+base.rgbleds[4].on(2)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::drivers::{
+    axigpio::AxiGpio,
+    board::{Button, Led, RgbLeds, RGB_GREEN},
+};
+
+let mut leds: AxiGpio = overlay.ip("leds_gpio")?;
+let mut buttons: AxiGpio = overlay.ip("btns_gpio")?;
+Led::new(leds.pin(0)?).on()?;
+Button::new(buttons.pin(0)?).wait_for_value(1)?;
+
+let mut rgb: RgbLeds = overlay.ip("rgbleds_gpio")?;
+rgb.led(4)?.on(RGB_GREEN)?;
+<span class="boring">}</span></code></pre>
+<p>There is no base overlay class that creates these objects; you build them from the GPIO controllers.
+<code>Switch</code> works as <code>Button</code> does.</p>
+<h2 id="audio"><a class="header" href="#audio">Audio</a></h2>
+<pre><code class="language-python">audio = base.audio
+audio.configure()
+audio.select_microphone()
+audio.record(3)
+audio.save("out.wav")
+audio.play()
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::drivers::audio::AudioAdau1761;
+
+let mut audio: AudioAdau1761 = overlay.ip("audio_codec_ctrl_0")?;
+audio.configure(48000, 1)?; // sample rate, I2C bus
+audio.select_microphone()?;
+audio.record(3.0)?;
+audio.save("out.wav")?;
+audio.play()?;
+<span class="boring">}</span></code></pre>
+<p>The defaults of PYNQ are arguments here. The samples are in <code>audio.buffer</code>. <code>AudioDirect</code> is the PDM
+controller; it needs its path select pin, given with <code>set_path_select</code>, for <code>bypass_start</code> and
+<code>bypass_stop</code>.</p>
+<h2 id="cmac"><a class="header" href="#cmac">CMAC</a></h2>
+<pre><code class="language-python">cmac = overlay.cmac_usplus_0
+cmac.start()
+stats = cmac.getStats()
+cmac.internal_loopback = True
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::drivers::cmac::Cmac;
+
+let mut cmac: Cmac = overlay.ip("cmac_usplus_0")?;
+cmac.start()?;
+let stats = cmac.stats(true)?;       // true takes a new snapshot
+println!("{}", stats.rx.packets);
+cmac.set_internal_loopback(true)?;
+<span class="boring">}</span></code></pre>
+<p>Statistics are a struct, not a dictionary. Registers are reached with <code>read_register</code> and
+<code>write_register</code>, using the names in <code>urynq::drivers::cmac::REGISTERS</code>. <code>reset</code> takes three <code>bool</code>s for
+<code>tx</code>, <code>rx</code> and <code>gt</code>.</p>
+<h2 id="debug-bridge"><a class="header" href="#debug-bridge">Debug bridge</a></h2>
+<pre><code class="language-python">overlay.debug_bridge_0.start_xvc_server(serverPort=2542)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::drivers::debugbridge::{DebugBridge, XvcOptions};
+
+let mut bridge: DebugBridge = overlay.ip("debug_bridge_0")?;
+let address = bridge.start_xvc_server(&amp;XvcOptions { port: 2542, ..XvcOptions::default() })?;
+<span class="boring">}</span></code></pre>
+<p>The server runs on its own thread until <code>stop_xvc_server</code> or until the driver is dropped. XVC has no
+authentication, and the default address is all IPv4 addresses. Stop the server before another design is
+loaded.</p>
+<h2 id="wifi"><a class="header" href="#wifi">WiFi</a></h2>
+<pre><code class="language-python">from pynq.lib import Wifi
+
+wifi = Wifi("wlan0")
+wifi.connect("ssid", "password", auto=True)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::drivers::wifi::Wifi;
+
+let wifi = Wifi::new("wlan0")?;
+wifi.connect("ssid", "password", true, false)?; // auto, force
+<span class="boring">}</span></code></pre>
+<p><code>connect</code> returns <code>false</code> if a connection already exists and <code>force</code> is not set. The programs get the SSID
+and passphrase as arguments, not through a shell.</p>
+<h2 id="pmbus"><a class="header" href="#pmbus">PMBus</a></h2>
+<pre><code class="language-python">from pynq import get_rails, DataRecorder
+
+power = get_rails()["VCCINT"].power
+recorder = DataRecorder(power)
+recorder.record(0.1)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use std::time::Duration;
+use urynq::pmbus::{get_rails, DataRecorder};
+
+let rails = get_rails()?;
+if let Some(power) = rails.get("VCCINT").and_then(|rail| rail.power.clone()) {
+    println!("{} W", power.value()?);
+    let mut recorder = DataRecorder::new(vec![power]);
+    recorder.record(Duration::from_millis(100))?;
+    recorder.stop();
+    let frame = recorder.frame();
+}
+<span class="boring">}</span></code></pre>
+<p>The sensors are read from Linux hwmon. <code>frame</code> returns a <code>Frame</code> with column names and rows, not a pandas
+DataFrame. XRT sensors are not read.</p>
+<h2 id="microblaze-pmod-and-grove"><a class="header" href="#microblaze-pmod-and-grove">MicroBlaze, Pmod and Grove</a></h2>
+<pre><code class="language-python">from pynq.lib import Pmod_ADC, PynqMicroblaze
+
+mb = PynqMicroblaze(base.iop_pmoda.mb_info, "program.bin")
+mb.write(0xF000, 1)
+
+adc = Pmod_ADC(base.PMODA)
+volts = adc.read()
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::drivers::{
+    microblaze::{Microblaze, MicroblazeInfo},
+    pmod::{self, Adc},
+};
+
+{
+    let info = MicroblazeInfo::hierarchy("iop_pmoda");
+    let mut mb = Microblaze::new(&amp;overlay, &amp;info, "program.bin")?;
+    mb.write(0xF000, 1)?;
+    mb.reset()?;
+}
+
+let adc = Adc::new(&amp;overlay, &amp;pmod::pmoda(), "pmod/pmod_adc.bin")?;
+let volts = adc.read([true, false, false])?; // one flag for each channel
+<span class="boring">}</span></code></pre>
+<p>The programs are not part of the crate. Give the path of the <code>.bin</code> that PYNQ ships; the <code>PROGRAM</code> constant
+of a driver is its file name. A Grove driver also takes a <code>GroveGroup</code> (<code>G1</code> to <code>G4</code>). A block RAM is used
+by one <code>Microblaze</code> at a time, and dropping it leaves the processor as it is. Byte streams are in
+<code>urynq::drivers::microblaze::streams</code> (<code>MbStream</code>). <code>wait_interrupt</code> blocks, and <code>clear_interrupt</code>
+acknowledges.</p>
+<h2 id="rf-clocks-xrfclk"><a class="header" href="#rf-clocks-xrfclk">RF clocks (xrfclk)</a></h2>
+<pre><code class="language-python">import xrfclk
+
+xrfclk.set_ref_clks(lmk_freq=245.76, lmx_freq=491.52)
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::rfclk::Chips;
+
+let chips = Chips::find()?;
+chips.program_dir("/usr/share/tics", 245.76, 491.52)?;
+<span class="boring">}</span></code></pre>
+<p>The register files (TICS Pro exports, named like <code>LMX2594_491.52.txt</code>) are not part of the crate; give the
+directory that holds them. <code>Chips::program</code> takes register values directly, and
+<code>urynq::rfclk::read_tics</code> reads one file.</p>
+<h2 id="rf-data-converters-xrfdc"><a class="header" href="#rf-data-converters-xrfdc">RF data converters (xrfdc)</a></h2>
+<p>Build with the <code>rfdc</code> feature, which needs clang.</p>
+<pre><code class="language-python">rfdc = overlay.usp_rf_data_converter_0
+rate = rfdc.dac_tiles[0].PLLConfig["SampleRate"]
+block = rfdc.adc_tiles[0].blocks[1]
+block.NyquistZone = 2
+settings = block.MixerSettings
+settings["Freq"] = 100.0
+block.MixerSettings = settings
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::rfdc::Rfdc;
+
+let rfdc: Rfdc = overlay.ip("usp_rf_data_converter_0")?;
+let rate = rfdc.dac_tile(0).pll_config()?.SampleRate;
+let block = rfdc.adc_tile(0).block(1);
+block.set_nyquist_zone(2)?;
+let mut settings = block.mixer_settings()?;
+settings.Freq = 100.0;
+block.set_mixer_settings(&amp;mut settings)?;
+<span class="boring">}</span></code></pre>
+<p>A property <code>X</code> of PYNQ is a method <code>x()</code>, with <code>set_x()</code> if it can be written. Other functions keep their
+names in snake case. Dictionaries are structs whose field names are those of the C driver. Thresholds are
+<code>block.threshold(0)</code> or <code>block.threshold(1)</code> of an ADC block. The driver binds versions 2.3, 2.4 and 2.6
+of the IP.</p>
+<h2 id="video"><a class="header" href="#video">Video</a></h2>
+<p>Video support is in <code>urynq::drivers::video</code>.</p>
+<p>A MIPI camera (PYNQ’s <code>MIPICamera</code>) is a hierarchy driver:</p>
+<pre><code class="language-rust ignore">use urynq::drivers::video::{CameraOptions, MipiCamera, MipiMode};
+
+let mut camera: MipiCamera = overlay.hierarchy("mipi")?;
+camera.configure(MipiMode::R1280x720_60.video_mode(24), CameraOptions::default())?;
+camera.start()?;
+let frame = camera.read_frame()?;
+camera.close()?; // the end of PYNQ's `with` block</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>PYNQ</th><th>URYNQ</th></tr>
+</thead>
+<tbody>
+<tr><td><code>configure(videomode, sensor=, bayer_phase=, wb_gains=, gamma=)</code></td><td><code>configure(mode, CameraOptions { .. })</code></td></tr>
+<tr><td><code>reconfigure(mode)</code></td><td><code>reconfigure(mode, 24)</code></td></tr>
+<tr><td><code>bayer_phase</code>, <code>wb_gains</code>, <code>gamma</code></td><td><code>bayer_phase()</code>, <code>wb_gains()</code>, <code>gamma()</code> and their <code>set_</code> methods</td></tr>
+<tr><td><code>auto_white_balance()</code></td><td><code>auto_white_balance(4, 6)</code></td></tr>
+<tr><td><code>diagnostics()</code></td><td><code>diagnostics()</code>, a <code>CameraDiagnostics</code></td></tr>
+<tr><td><code>mirror()</code>, <code>flip()</code>, <code>test_pattern()</code></td><td>the same</td></tr>
+<tr><td><code>camera.sensor.awb = 'simple'</code></td><td><code>camera.sensor()</code> then <code>as_any_mut().downcast_mut::&lt;Ov5640&gt;()</code> and <code>set_awb(Awb::Simple)</code></td></tr>
+<tr><td>a <code>CameraSensor</code> subclass</td><td>implement <code>sensors::CameraSensor</code> and pass its <code>SensorDriver</code> as <code>CameraOptions::sensor</code></td></tr>
+<tr><td><code>VideoProcessingCSC</code></td><td><code>VideoProcessingCsc</code>; <code>colorspace()</code> and <code>set_colorspace()</code></td></tr>
+<tr><td><code>MipiRx.configure(active_lanes, timeout)</code></td><td><code>MipiRx::configure(2, Duration::from_secs(1))</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>As in PYNQ, the Video Processing Subsystem is only driven as a color space converter, and the OV5640 is
+the only sensor. Frames are always uncached, so there is no <code>cacheable_frames</code>, and there is no
+<code>readframe_async</code>. A custom sensor given in <code>CameraOptions::sensor</code> is opened on the camera’s Linux I2C
+bus and is not listed by <code>detect_sensor</code>.</p>
+<h3 id="xilinx-hdmi-20-subsystem"><a class="header" href="#xilinx-hdmi-20-subsystem">Xilinx HDMI 2.0 subsystem</a></h3>
+<p>Build with the <code>hdmi</code> feature, which needs clang. The classes of <code>pynq.lib.video.xilinx_hdmi</code> keep their
+names:</p>
+<pre><code class="language-python">phy = overlay.video.phy.vid_phy_controller
+rx = overlay.video.hdmi_in.frontend
+tx = overlay.video.hdmi_out.frontend
+rx.set_phy(phy)
+tx.set_phy(phy)
+tx.clocks = [dp159, idt]
+rx.start()
+tx.mode = rx.mode
+tx.start()
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use urynq::drivers::video::{HdmiRxSs, HdmiTxSs, VideoInFrontend, VideoOutFrontend, Vphy};
+
+let phy: Vphy = overlay.ip("video/phy/vid_phy_controller")?;
+let mut rx: HdmiRxSs = overlay.ip("video/hdmi_in/frontend")?;
+let mut tx: HdmiTxSs = overlay.ip("video/hdmi_out/frontend")?;
+rx.set_phy(&amp;phy)?;
+tx.set_phy(&amp;phy)?;
+tx.add_clock(move |_frequency, line_rate| dp159.set_clock(&amp;mut iic, line_rate));
+rx.start()?;
+tx.set_mode(rx.mode()?)?;
+tx.start()?;
+<span class="boring">}</span></code></pre>
+<p>The paths are those of your design. They fit <code>VideoIn::with_frontend</code> and <code>VideoOut::with_frontend</code>
+for the pipelines.</p>
+<ul>
+<li><code>Vphy</code> is initialized when the driver is taken, so there is no <code>initialize()</code>.</li>
+<li>A clock of the <code>clocks</code> list is a closure given to <code>add_clock</code>, which gets the frequency and the line
+rate.</li>
+<li><code>HdmiMode()</code> and <code>DviMode()</code> are <code>hdmi_mode()</code> and <code>dvi_mode()</code>.</li>
+<li>Waiting for a cable or a signal stops after 60 seconds, or what <code>set_timeout</code> says, instead of waiting
+forever.</li>
+<li>A failed assertion of the C drivers is logged, instead of ending the process.</li>
+<li>As in PYNQ, the interrupt handlers only run while the driver polls (<code>start</code>, <code>wait_for_connect</code>,
+<code>handle_events</code>), and the hardware configuration is fixed to that of the ZCU104 base overlay.</li>
+</ul>
+<h3 id="displayport"><a class="header" href="#displayport">DisplayPort</a></h3>
+<p><code>DisplayPort()</code> is <code>DrmDriver::display_port()</code>, and <code>DrmDriver(path)</code> is <code>DrmDriver::open(path)</code>. What
+PYNQ’s <code>libdisplayport.so</code> does is done in Rust, so there is no library to build. <code>newframe()</code> and
+<code>writeframe(frame)</code> are <code>new_frame()</code> and <code>write_frame(frame)</code>, which blocks until the page flip; there
+is no <code>writeframe_async</code>. If the display is connected to several outputs, the CRTC is that of the
+connector that has the mode, where PYNQ takes that of the last connector.</p>
+<h2 id="not-ported"><a class="header" href="#not-ported">Not ported</a></h2>
+<ul>
+<li>XRT devices: Alveo and other PCIe cards, <code>xclbin</code> files, XRT memory banks and the <code>streams</code> of an IP.
+URYNQ talks to <code>zocl</code> directly, on Zynq-7000 and Zynq UltraScale+.</li>
+<li>Versal. Loading, clocks and PS GPIO do not support it.</li>
+<li>Calling HLS IP as a function (<code>ip.call()</code>, <code>ip.start()</code>). Write the registers instead.</li>
+<li><code>ip.register_map</code> objects and attributes generated from the design (<code>overlay.ip_name</code>).</li>
+<li>Compiling MicroBlaze C code, the Jupyter magics, and RPC to a MicroBlaze (<code>MicroblazeRPC</code>,
+<code>MicroblazeLibrary</code>). Programs must already be compiled.</li>
+<li>Jupyter notebooks and the <code>pynq</code> command line tool.</li>
+<li>PYNQ.remote (using a board over the network).</li>
+<li>asyncio. Waiting blocks the thread.</li>
+</ul>
+<h2 id="behaviour-that-differs"><a class="header" href="#behaviour-that-differs">Behaviour that differs</a></h2>
+<ul>
+<li>Every IP in the block design can have a driver, including those without an AXI interface, such as stream
+FIFOs. <code>Overlay::find</code> creates a driver for each IP of a type.</li>
+<li>A driver gets a separate <code>Mmio</code> for each memory-mapped interface of its IP. If one interface has several
+address ranges, you choose with <code>mmio_at</code>.</li>
+<li>Versions are kept in full. A driver for <code>2.0</code> also covers <code>2.0.0</code>, so there is no need to list both.</li>
+<li>An IP can have one driver at a time. A second request fails with <code>Error::InUse</code>.</li>
+<li>A DMA transfer owns its buffer until it is finished, and reports errors instead of hanging, also when
+waiting on the interrupt: the engine raises it on errors as well as on completion.</li>
+<li>The AXI GPIO and RGB LED drivers start from the outputs that are on, instead of from 0.</li>
+<li>Waiting for interrupts blocks the thread.</li>
+<li>Loading and attaching are <code>unsafe</code>.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../reference/api.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../reference/status.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../reference/api.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../reference/status.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-c22b7243.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["barrier"],"struct":["Buffer","Memory"],"trait":["Element"]};

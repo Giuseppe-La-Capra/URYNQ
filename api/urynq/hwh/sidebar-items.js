@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Role","SegmentKind"],"struct":["ClockPort","Connection","Design","GpioLine","Interface","InterruptLine","Interrupts","Module","Parameters","PlClock","Port","Register","RegisterField","Segment","Vlnv"]};
