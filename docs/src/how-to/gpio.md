@@ -52,9 +52,9 @@ gpio.pin(0)?.on()?; // channel 1
 gpio.channel2.wires(0..4)?.write(0b1010)?; // the end is not included
 ```
 
-The default direction is `InOut`: reading a pin makes it an input, and writing it makes it an output. The
-driver remembers what it wrote, starting from zero, and does not read back the levels that another program
-left. So the first write of a pin sets the other pins of the channel to 0.
+The default direction is `InOut`: reading a pin makes it an input, and writing it makes it an output.
+When the driver starts, it reads which outputs are on, so writing one pin keeps the outputs that a design
+already running had set.
 
 [`set_length`](../api/urynq/drivers/axigpio/struct.AxiGpio.html#method.set_length) limits the pins that
 `pin` accepts to those that are connected.

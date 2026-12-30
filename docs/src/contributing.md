@@ -2,7 +2,7 @@
 
 URYNQ is a port of PYNQ 4.1.0 (PYNQ commit
 [`d2b03f2`](https://github.com/Xilinx/PYNQ/tree/d2b03f2f6e877a4eac80e84f094df9a73c537499)). A change
-should keep it doing what PYNQ does, unless the difference is wanted and written down in
+should keep it doing what PYNQ does, unless the difference is intended and written down in
 [Differences from PYNQ](reference/differences.md).
 
 ## The code

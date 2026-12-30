@@ -67,14 +67,14 @@ urynq = { git = "https://github.com/Giuseppe-La-Capra/URYNQ", branch = "master" 
 
 ## Differences from PYNQ
 
-These were asked for:
+In the driver model:
 
 - Every IP in the block design can have a driver, also those without an AXI interface, such as stream
   FIFOs. `Overlay::find` creates a driver for each IP of a type.
 - A driver gets a separate `Mmio` for each memory-mapped interface of its IP: `ip.mmio("s_axi")`.
 - Buffers are uncached only, so there is no flushing or invalidating.
 
-These come from Rust or from running without Python:
+From Rust, and from running without Python:
 
 - Loading or attaching an overlay is `unsafe`: the compiler cannot check that the handoff file matches
   the bitstream, and the wrong registers can hang the system or overwrite memory.
