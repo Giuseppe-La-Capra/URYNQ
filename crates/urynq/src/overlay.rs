@@ -96,7 +96,7 @@ struct Shared {
 
 #[derive(Debug, Default)]
 struct State {
-    /// Indices of the modules that have an [`Ip`].
+    /// Paths of the modules that have an [`Ip`].
     in_use: HashSet<String>,
     /// The device tree overlay loaded into each partial region.
     regions: HashMap<String, Option<String>>,

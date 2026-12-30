@@ -1,0 +1,25 @@
+[book]
+title = "URYNQ"
+description = "PYNQ in Rust: runtime overlays and drivers for AMD/Xilinx adaptive SoCs"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+site-url = "/URYNQ/"
+git-repository-url = "https://github.com/Giuseppe-La-Capra/URYNQ"
+edit-url-template = "https://github.com/Giuseppe-La-Capra/URYNQ/edit/master/docs/{path}"
+default-theme = "light"
+preferred-dark-theme = "navy"
+additional-css = ["theme/urynq.css"]
+no-section-label = false
+
+[output.html.fold]
+enable = true
+level = 1
+
+[output.html.search]
+enable = true

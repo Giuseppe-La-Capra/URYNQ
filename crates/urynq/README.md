@@ -16,6 +16,8 @@ let (buffer, bytes) = rx.start(buffer)?.wait()?;
 # Ok::<(), urynq::Error>(())
 ```
 
+The documentation is at <https://giuseppe-la-capra.github.io/URYNQ/>.
+
 [MIGRATING.md](MIGRATING.md) puts PYNQ's API next to this one. `cargo doc --open` has the rest; the
 documentation of the `overlay` module shows how to write a driver.
 
