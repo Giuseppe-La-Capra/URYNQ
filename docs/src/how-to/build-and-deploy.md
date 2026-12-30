@@ -57,7 +57,6 @@ Arguments after the bitstream go to your program:
 ./deploy.sh xilinx@BOARD path/to/design.bit --verbose
 ```
 
-Do not use spaces in the path of the bitstream; the script does not handle them.
 
 Two environment variables change what the script does:
 

@@ -8,8 +8,8 @@ publish = false
 [workspace]
 
 [dependencies]
-# Pin a revision once things work, so that changes to URYNQ do not surprise you:
-# urynq = { git = "https://github.com/Giuseppe-La-Capra/URYNQ", rev = "6659013" }
+# Pin a revision once things work, so that changes to URYNQ do not surprise you: replace
+# `branch = "master"` by `rev = "<commit>"`, with a commit of URYNQ.
 # Add `features = ["rfdc"]` for the RF data converters, `["hdmi"]` for HDMI 2.0; both need clang.
 urynq = { git = "https://github.com/Giuseppe-La-Capra/URYNQ", branch = "master" }
 # Shows URYNQ's warnings, as PYNQ prints them. Set RUST_LOG=debug for more.

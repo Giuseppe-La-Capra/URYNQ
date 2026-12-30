@@ -21,7 +21,7 @@ fn main() -> ExitCode {
         // SAFETY: the .hwh next to the bitstream describes it, and nothing else uses the programmable
         // logic while this program runs.
         ["--simulate", hwh, ..] => Design::from_file(hwh).map(Overlay::simulated),
-        [bit, ..] => unsafe { Overlay::load(bit) },
+        [bit, ..] if !bit.starts_with('-') => unsafe { Overlay::load(bit) },
         _ => {
             eprintln!("usage: urynq-app DESIGN.bit | urynq-app --simulate DESIGN.hwh");
             return ExitCode::FAILURE;
