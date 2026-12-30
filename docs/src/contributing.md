@@ -68,3 +68,7 @@ mdbook serve --open      # the guide, rebuilt on every change
 [mdBook releases](https://github.com/rust-lang/mdBook/releases), or run `cargo install mdbook`.
 `publish.sh` builds the guide, builds the API documentation into its `api` folder, and pushes the result
 to the `gh-pages` branch, which GitHub Pages serves.
+
+GitHub Pages is turned on once, in the repository's settings: **Settings → Pages → Build and deployment**,
+source **Deploy from a branch**, branch **gh-pages**, folder **/ (root)**. The site is then at
+<https://giuseppe-la-capra.github.io/URYNQ/>, a minute or so after each publish.
