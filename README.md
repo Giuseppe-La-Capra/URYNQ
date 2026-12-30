@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/src/images/logo-dark.svg">
+    <img src="docs/src/images/logo.svg" alt="URYNQ" width="420">
+  </picture>
+</p>
+
 # URYNQ
 
 A port of [PYNQ](https://github.com/Xilinx/PYNQ) to Rust. Like PYNQ, it loads designs into the
@@ -33,6 +40,9 @@ cd my-system && cargo test
 and deploying.
 
 ## Documentation
+
+The documentation is at **<https://giuseppe-la-capra.github.io/URYNQ/>**: tutorials, how-to guides,
+reference (including the API documentation) and explanation. Its source is the `docs` folder.
 
 - [`crates/urynq/README.md`](crates/urynq/README.md): what is ported, how it differs from PYNQ, what
   is not ported, and building.

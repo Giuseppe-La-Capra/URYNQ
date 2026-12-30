@@ -46,6 +46,10 @@
 //! # Ok::<(), urynq::Error>(())
 //! ```
 
+#![doc(
+    html_logo_url = "https://giuseppe-la-capra.github.io/URYNQ/images/mark.svg",
+    html_favicon_url = "https://giuseppe-la-capra.github.io/URYNQ/favicon.svg"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
 

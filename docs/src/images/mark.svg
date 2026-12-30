@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="t">
+  <title id="t">URYNQ</title>
+  <rect x="20" y="20" width="88" height="88" rx="12" fill="#1F2933"/>
+  <rect x="32" y="6" width="8" height="14" rx="2" fill="#1F2933"/>
+  <rect x="32" y="108" width="8" height="14" rx="2" fill="#1F2933"/>
+  <rect x="6" y="32" width="14" height="8" rx="2" fill="#1F2933"/>
+  <rect x="108" y="32" width="14" height="8" rx="2" fill="#1F2933"/>
+  <rect x="48" y="6" width="8" height="14" rx="2" fill="#1F2933"/>
+  <rect x="48" y="108" width="8" height="14" rx="2" fill="#1F2933"/>
+  <rect x="6" y="48" width="14" height="8" rx="2" fill="#1F2933"/>
+  <rect x="108" y="48" width="14" height="8" rx="2" fill="#1F2933"/>
+  <rect x="64" y="6" width="8" height="14" rx="2" fill="#1F2933"/>
+  <rect x="64" y="108" width="8" height="14" rx="2" fill="#1F2933"/>
+  <rect x="6" y="64" width="14" height="8" rx="2" fill="#1F2933"/>
+  <rect x="108" y="64" width="14" height="8" rx="2" fill="#1F2933"/>
+  <rect x="80" y="6" width="8" height="14" rx="2" fill="#1F2933"/>
+  <rect x="80" y="108" width="8" height="14" rx="2" fill="#1F2933"/>
+  <rect x="6" y="80" width="14" height="8" rx="2" fill="#1F2933"/>
+  <rect x="108" y="80" width="14" height="8" rx="2" fill="#1F2933"/>
+  <rect x="28" y="28" width="20" height="20" rx="3" fill="#E8743B"/>
+  <rect x="28" y="54" width="20" height="20" rx="3" fill="#E8743B"/>
+  <rect x="28" y="80" width="20" height="20" rx="3" fill="#E8743B"/>
+  <rect x="55.5" y="29.5" width="17" height="17" rx="2.5" fill="none" stroke="#52606D" stroke-width="3"/>
+  <rect x="55.5" y="55.5" width="17" height="17" rx="2.5" fill="none" stroke="#52606D" stroke-width="3"/>
+  <rect x="54" y="80" width="20" height="20" rx="3" fill="#E8743B"/>
+  <rect x="80" y="28" width="20" height="20" rx="3" fill="#E8743B"/>
+  <rect x="80" y="54" width="20" height="20" rx="3" fill="#E8743B"/>
+  <rect x="80" y="80" width="20" height="20" rx="3" fill="#E8743B"/>
+</svg>
