@@ -106,5 +106,7 @@ The [module documentation](../api/urynq/drivers/pmod/index.html) lists the other
 
 - Compiling C for the MicroBlaze, and PYNQ's Jupyter magics.
 - RPC to a MicroBlaze (`MicroblazeRPC`, `MicroblazeLibrary`).
-- The drivers of PYNQ's Arduino and Raspberry Pi IO processors. You can still load their programs with
-  `Microblaze` and talk to them through the shared memory.
+
+PYNQ 4.1.0 itself has no Arduino or Raspberry Pi IO processor drivers in `pynq.lib`; older PYNQ versions
+did. Their MicroBlaze programs can still be loaded with `Microblaze` and reached through the shared
+memory.
