@@ -23,6 +23,8 @@ if command -v "${URYNQ_CLANG:-clang}" >/dev/null 2>&1; then
 fi
 (cd "$root/crates/urynq" && cargo doc --no-deps $features)
 cp -R "$root/target/doc" book/api
+# The API documentation points to the favicon by this name; mdBook only keeps a renamed copy.
+cp theme/favicon.svg book/favicon.svg
 # GitHub Pages must not run Jekyll, which would drop rustdoc's folders that start with an underscore.
 touch book/.nojekyll
 
