@@ -5,6 +5,8 @@
 #   docs/publish.sh            build and publish
 #   docs/publish.sh --build    only build, into docs/book
 #
+# .github/workflows/docs.yml runs it on every change to master that affects the site.
+#
 # Needs mdbook, cargo, and clang for the API documentation of the rfdc and hdmi features (without clang,
 # they are left out).
 set -eu
@@ -32,7 +34,8 @@ touch book/.nojekyll
 
 # The branch holds only the site, one commit each time, so it does not grow with every publish.
 source=$(git -C "$root" rev-parse --short HEAD)
-url=$(git -C "$root" remote get-url "$remote")
+# PUBLISH_URL overrides where to push, for the workflow that publishes with its own token.
+url=${PUBLISH_URL:-$(git -C "$root" remote get-url "$remote")}
 cd book
 rm -rf .git
 git init -q
@@ -43,4 +46,5 @@ git -c user.name="$(git -C "$root" config user.name || echo URYNQ)" \
     commit -q -m "Documentation of $source"
 git push -q -f "$url" gh-pages
 rm -rf .git
-echo "Published the documentation of $source to the gh-pages branch of $remote."
+# Not the URL itself: in the workflow it holds a token.
+echo "Published the documentation of $source to the gh-pages branch${PUBLISH_URL:+ of PUBLISH_URL}${PUBLISH_URL:- of $remote}."
